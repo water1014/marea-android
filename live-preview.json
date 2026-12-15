@@ -1,0 +1,15 @@
+{
+  "enabled": true,
+  "background": "#FFFFFF",
+  "ink": "#1A1A1A",
+  "muted": "#8C8C8C",
+  "line": "#E8E8E8",
+  "horizontalPadding": 24,
+  "profileAvatarSize": 86,
+  "profileNameSize": 22,
+  "profileSectionGap": 26,
+  "groupGap": 19,
+  "rowHeight": 52,
+  "profilePageAvatarSize": 112,
+  "profilePageTopGap": 34
+}
