@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.marea.android.core.preview.MareaLivePreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -201,14 +202,15 @@ fun SettingsHomeScreen(
     onAvatarClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val design = MareaLivePreview.tokens
     val prefs = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
     var modelName by remember { mutableStateOf(prefs.getString("model_name", null).orEmpty()) }
     LaunchedEffect(Unit) { modelName = prefs.getString("model_name", null).orEmpty() }
 
     Column(
-        Modifier.fillMaxSize().background(Color.White)
+        Modifier.fillMaxSize().background(design.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = design.horizontalPadding.dp)
     ) {
         Spacer(Modifier.height(20.dp))
         PersonalProfileHeader(
@@ -217,8 +219,8 @@ fun SettingsHomeScreen(
             onAvatarClick = onAvatarClick,
             onEditClick = onOpenProfileEditor
         )
-        Spacer(Modifier.height(26.dp))
-        HorizontalDivider(color = Color(0xFFE5E5E5), thickness = 1.dp)
+        Spacer(Modifier.height(design.profileSectionGap.dp))
+        HorizontalDivider(color = design.line, thickness = 1.dp)
         Spacer(Modifier.height(22.dp))
 
         SettingsGroupLabel("偏好")
@@ -226,14 +228,14 @@ fun SettingsHomeScreen(
         SettingsRow("外观与主题", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_APPEARANCE) })
         SettingsRow("聊天设置", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_CHAT) })
 
-        Spacer(Modifier.height(19.dp))
+        Spacer(Modifier.height(design.groupGap.dp))
         SettingsGroupLabel("智能与数据")
         Spacer(Modifier.height(7.dp))
         SettingsRow("记忆与数据", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_MEMORY) })
         SettingsRow("模型与 API", detail = modelName.ifBlank { "尚未配置" }, onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.CHAT_MODEL_SETTINGS) })
         SettingsRow("连接与工具", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_CONNECTIONS) })
 
-        Spacer(Modifier.height(19.dp))
+        Spacer(Modifier.height(design.groupGap.dp))
         SettingsGroupLabel("应用")
         Spacer(Modifier.height(7.dp))
         SettingsRow("通知与后台", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_NOTIFICATIONS) })
@@ -246,9 +248,10 @@ fun SettingsHomeScreen(
 
 @Composable
 private fun SettingsGroupLabel(title: String) {
+    val design = MareaLivePreview.tokens
     Text(
         title,
-        color = Color(0xFF969696),
+        color = design.muted,
         fontSize = 12.sp,
         letterSpacing = 1.2.sp,
         fontFamily = FontFamily.Serif
@@ -263,6 +266,7 @@ private fun PersonalProfileHeader(
     onEditClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val design = MareaLivePreview.tokens
     val bitmap = produceState<android.graphics.Bitmap?>(initialValue = null, avatarUri) {
         value = if (avatarUri.isNullOrBlank()) null else withContext(Dispatchers.IO) {
             runCatching {
@@ -275,8 +279,8 @@ private fun PersonalProfileHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(86.dp).clip(CircleShape)
-                .background(Color(0xFFF1F1F1)).clickable(onClick = onAvatarClick),
+            Modifier.size(design.profileAvatarSize.dp).clip(CircleShape)
+                .background(design.line).clickable(onClick = onAvatarClick),
             contentAlignment = Alignment.Center
         ) {
             if (bitmap.value != null) {
@@ -287,18 +291,18 @@ private fun PersonalProfileHeader(
                     contentScale = ContentScale.Crop
                 )
             } else {
-                Text(name.trim().firstOrNull()?.uppercase() ?: "M", color = Color(0xFF777777), fontFamily = FontFamily.Serif, fontSize = 34.sp)
+                Text(name.trim().firstOrNull()?.uppercase() ?: "M", color = design.muted, fontFamily = FontFamily.Serif, fontSize = (design.profileAvatarSize * 0.4f).sp)
             }
         }
         Spacer(Modifier.width(20.dp))
         Row(
-            Modifier.weight(1f).height(86.dp).clickable(onClick = onEditClick),
+            Modifier.weight(1f).height(design.profileAvatarSize.dp).clickable(onClick = onEditClick),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                Text(name, color = Ink, fontSize = 22.sp, fontFamily = FontFamily.Serif, maxLines = 1)
+                Text(name, color = design.ink, fontSize = design.profileNameSize.sp, fontFamily = FontFamily.Serif, maxLines = 1)
                 Spacer(Modifier.height(7.dp))
-                Text("个人资料", color = Muted, fontSize = 13.sp, letterSpacing = 0.3.sp)
+                Text("个人资料", color = design.muted, fontSize = 13.sp, letterSpacing = 0.3.sp)
             }
             Text("›", color = Color(0xFFAAAAAA), fontSize = 25.sp)
         }
@@ -311,18 +315,19 @@ private fun SettingsRow(
     detail: String? = null,
     onClick: () -> Unit
 ) {
+    val design = MareaLivePreview.tokens
     Row(
-        Modifier.fillMaxWidth().heightIn(min = if (detail.isNullOrBlank()) 52.dp else 60.dp)
+        Modifier.fillMaxWidth().heightIn(min = if (detail.isNullOrBlank()) design.rowHeight.dp else (design.rowHeight + 8).dp)
             .clickable(onClick = onClick).padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(title, color = Ink, fontSize = 16.sp, fontFamily = FontFamily.Serif)
+            Text(title, color = design.ink, fontSize = 16.sp, fontFamily = FontFamily.Serif)
             if (!detail.isNullOrBlank()) {
                 Spacer(Modifier.height(3.dp))
-                Text(detail, color = Muted, fontSize = 12.sp)
+                Text(detail, color = design.muted, fontSize = 12.sp)
             }
         }
-        Text("›", color = Color(0xFFAAAAAA), fontSize = 23.sp)
+        Text("›", color = design.muted, fontSize = 23.sp)
     }
 }
