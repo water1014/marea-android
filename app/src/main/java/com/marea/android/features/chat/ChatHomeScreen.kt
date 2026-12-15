@@ -196,7 +196,13 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     }
 
     Column(Modifier.fillMaxSize().background(Color.White).imePadding()) {
-        Row(Modifier.fillMaxWidth().height(64.dp).background(Color.White).padding(horizontal=14.dp), verticalAlignment=Alignment.CenterVertically) {
+        Surface(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(18.dp),
+            color = Color.White.copy(alpha = 0.84f),
+            shadowElevation = 2.dp
+        ) {
+        Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 8.dp), verticalAlignment=Alignment.CenterVertically) {
             androidx.compose.material3.IconButton(onClick=onBack, modifier=Modifier.size(40.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription="返回", tint=Color(0xFF1A1A1A))
             }
@@ -209,6 +215,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             androidx.compose.material3.IconButton(onClick=onOpenChatManagement, modifier=Modifier.size(40.dp)) {
                 Icon(Icons.Filled.MoreHoriz, contentDescription="聊天管理", tint=Color(0xFF4A4D52))
             }
+        }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!chatWallpaper.isNullOrBlank()) {
@@ -227,7 +234,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
-                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.5f)))
+                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.32f)))
                 } else {
                     Box(Modifier.fillMaxSize().background(Color.White))
                 }
@@ -259,7 +266,13 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().background(Color.White).padding(start=12.dp,end=14.dp,top=9.dp,bottom=10.dp),verticalAlignment=Alignment.Bottom) {
+        Surface(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = Color.White.copy(alpha = 0.9f),
+            shadowElevation = 3.dp
+        ) {
+        Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),verticalAlignment=Alignment.Bottom) {
             androidx.compose.material3.IconButton(onClick=onOpenChatManagement,modifier=Modifier.size(42.dp)) {
                 Icon(Icons.Filled.Add,contentDescription="添加",tint=Color(0xFF4A4D52))
             }
@@ -288,6 +301,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 if(isSending) CircularProgressIndicator(Modifier.size(19.dp),color=Color(0xFF777777),strokeWidth=2.dp)
                 else Icon(Icons.AutoMirrored.Filled.Send,contentDescription="发送",tint=if(draft.isNotBlank()) Color(0xFF1A1A1A) else Color(0xFFB8B8B8))
             }
+        }
         }
     }
     selectedMessage?.let { message ->
