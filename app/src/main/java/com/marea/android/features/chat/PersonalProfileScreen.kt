@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +49,11 @@ fun PersonalProfileScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(design.background).padding(horizontal = design.horizontalPadding.dp)) {
+    Column(
+        Modifier.fillMaxSize().background(design.background).imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = design.horizontalPadding.dp)
+    ) {
         Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
                 Text("‹  返回", color = design.ink, fontSize = 15.sp)
