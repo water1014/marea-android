@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,19 +85,12 @@ fun ChatHomeScreen() {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.End
         ) {
-            Column {
-                Text("CONVERSATIONS", fontSize = 9.sp, letterSpacing = 2.sp, color = Color(0xFF888884))
-                Spacer(Modifier.size(5.dp))
-                Text("角色", fontSize = 29.sp, fontFamily = FontFamily.Serif, color = Color(0xFF242421))
-            }
             TextButton(onClick = ::openNewCharacter) {
-                Text("+ 添加角色", color = Color(0xFF343430), fontSize = 13.sp)
+                Text("+", color = Color(0xFF343430), fontSize = 24.sp)
             }
         }
-        Spacer(Modifier.size(16.dp))
-        HorizontalDivider(color = Color(0xFFE4E3DF), thickness = 0.8.dp)
         if (characters.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(bottom = 48.dp),
@@ -115,14 +105,6 @@ fun ChatHomeScreen() {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                         Text("♡", fontSize = 26.sp, color = Color(0xFF77756F))
                     }
-                }
-                Spacer(Modifier.size(15.dp))
-                Text("这里还没有角色", fontSize = 16.sp, color = Color(0xFF343430))
-                Spacer(Modifier.size(6.dp))
-                Text("添加一个角色，开始整理你的对话空间。", fontSize = 12.sp, color = Color(0xFF85847F))
-                Spacer(Modifier.size(14.dp))
-                TextButton(onClick = ::openNewCharacter) {
-                    Text("创建第一个角色", color = Color(0xFF343430))
                 }
             }
         } else {
