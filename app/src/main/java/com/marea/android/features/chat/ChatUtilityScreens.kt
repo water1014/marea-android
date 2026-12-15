@@ -139,3 +139,23 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
         ) { Text(if (saved) "已保存" else "保存设置") }
     }
 }
+
+@Composable
+fun SettingsHomeScreen(onOpenChatModel: () -> Unit = {}) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
+    val modelName = prefs.getString("model_name", null).orEmpty()
+    Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 22.dp)) {
+        Spacer(Modifier.height(24.dp))
+        Text("偏好设置", color = Muted, fontSize = 12.sp, letterSpacing = 1.sp)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("聊天模型", color = Ink, fontSize = 16.sp, fontFamily = FontFamily.Serif)
+                Text(if (modelName.isBlank()) "尚未配置模型" else modelName, color = Muted, fontSize = 12.sp)
+            }
+            TextButton(onClick = onOpenChatModel) { Text("配置", color = Ink) }
+        }
+        HorizontalDivider(color = Hairline)
+    }
+}
