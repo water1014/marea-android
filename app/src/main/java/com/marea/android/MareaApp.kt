@@ -1,5 +1,7 @@
 package com.marea.android
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +32,14 @@ fun MareaApp() {
     )
     val scope = rememberCoroutineScope()
 
+    BackHandler(enabled = drawerState.isOpen || navigation.canGoBack) {
+        if (drawerState.isOpen) {
+            scope.launch { drawerState.close() }
+        } else {
+            navigation.goBack()
+        }
+    }
+
     MareaTheme {
         ModalNavigationDrawer(
             drawerState = drawerState,
@@ -47,10 +57,13 @@ fun MareaApp() {
                 topBar = {
                     CenterAlignedTopAppBar(
                         title = {
-                            Text(navigation.currentDestination.title.uppercase(),
-                                fontSize = 11.sp, letterSpacing = 2.sp,
+                            Text(
+                                navigation.currentDestination.title.uppercase(),
+                                fontSize = 11.sp,
+                                letterSpacing = 2.sp,
                                 color = MareaColors.SecondaryText,
-                                fontWeight = FontWeight.Medium)
+                                fontWeight = FontWeight.Medium
+                            )
                         },
                         navigationIcon = {
                             TextButton(onClick = { scope.launch { drawerState.open() } }) {
@@ -63,7 +76,7 @@ fun MareaApp() {
                     )
                 }
             ) { padding ->
-                androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
+                Box(Modifier.padding(padding)) {
                     MareaPageHost(navigation.currentDestination)
                 }
             }
