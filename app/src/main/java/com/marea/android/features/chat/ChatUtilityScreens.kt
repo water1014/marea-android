@@ -1,12 +1,15 @@
 package com.marea.android.features.chat
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -15,13 +18,18 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.runtime.*
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFF1A1A1A)
 private val Muted = Color(0xFF8C8C8C)
@@ -184,7 +192,10 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
 @Composable
 fun SettingsHomeScreen(
     onNavigate: (com.marea.android.core.navigation.MareaDestination) -> Unit = {},
-    onOpenProfileEditor: () -> Unit = {}
+    onOpenProfileEditor: () -> Unit = {},
+    profileName: String = "Your name",
+    profileAvatarUri: String? = null,
+    onAvatarClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
@@ -192,9 +203,16 @@ fun SettingsHomeScreen(
     LaunchedEffect(Unit) { modelName = prefs.getString("model_name", null).orEmpty() }
 
     Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 22.dp)) {
-        Spacer(Modifier.height(8.dp))
-        SettingsRow("个人资料", onClick = onOpenProfileEditor)
+        Spacer(Modifier.height(22.dp))
+        PersonalProfileHeader(
+            name = profileName,
+            avatarUri = profileAvatarUri,
+            onAvatarClick = onAvatarClick,
+            onEditClick = onOpenProfileEditor
+        )
+        Spacer(Modifier.height(28.dp))
         HorizontalDivider(color = Hairline)
+        Spacer(Modifier.height(10.dp))
         SettingsRow("外观与主题", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_APPEARANCE) })
         HorizontalDivider(color = Hairline)
         SettingsRow("聊天设置", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_CHAT) })
@@ -213,6 +231,51 @@ fun SettingsHomeScreen(
         HorizontalDivider(color = Hairline)
         SettingsRow("关于 MAREA", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_ABOUT) })
         HorizontalDivider(color = Hairline)
+    }
+}
+
+@Composable
+private fun PersonalProfileHeader(
+    name: String,
+    avatarUri: String?,
+    onAvatarClick: () -> Unit,
+    onEditClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val bitmap = produceState<android.graphics.Bitmap?>(initialValue = null, avatarUri) {
+        value = if (avatarUri.isNullOrBlank()) null else withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(avatarUri))?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onEditClick).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(76.dp).clip(CircleShape)
+                .background(Color(0xFFF0F0F0)).clickable(onClick = onAvatarClick),
+            contentAlignment = Alignment.Center
+        ) {
+            if (bitmap.value != null) {
+                Image(
+                    bitmap = bitmap.value!!.asImageBitmap(),
+                    contentDescription = "个人头像",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Text(name.trim().firstOrNull()?.uppercase() ?: "M", color = Color(0xFF777777), fontFamily = FontFamily.Serif, fontSize = 30.sp)
+            }
+        }
+        Spacer(Modifier.width(18.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Text(name, color = Ink, fontSize = 20.sp, fontFamily = FontFamily.Serif, maxLines = 1)
+            Spacer(Modifier.height(5.dp))
+            Text("个人资料", color = Muted, fontSize = 13.sp)
+        }
+        Text("›", color = Muted, fontSize = 24.sp)
     }
 }
 
