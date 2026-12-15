@@ -11,15 +11,17 @@ import com.marea.android.features.chat.ChatManagementScreen
 import com.marea.android.features.chat.ChatModelSettingsScreen
 import com.marea.android.features.chat.SettingsHomeScreen
 import com.marea.android.features.chat.SettingsSectionScreen
+import com.marea.android.features.chat.PersonalProfileScreen
 
 @Composable
-fun MareaPageHost(destination: MareaDestination, onChatBack: () -> Unit = {}, onNavigate: (MareaDestination) -> Unit = {}, onOpenProfileEditor: () -> Unit = {}, profileName: String = "Your name", profileAvatarUri: String? = null, onAvatarClick: () -> Unit = {}) {
+fun MareaPageHost(destination: MareaDestination, onChatBack: () -> Unit = {}, onNavigate: (MareaDestination) -> Unit = {}, onOpenProfileEditor: () -> Unit = {}, profileName: String = "Your name", profileAvatarUri: String? = null, onAvatarClick: () -> Unit = {}, profilePartnerName: String = "Their name", profileAnniversary: String = "", onSaveProfile: (String, String, String) -> Unit = { _, _, _ -> }) {
     val stateHolder = rememberSaveableStateHolder()
     stateHolder.SaveableStateProvider(destination.name) {
         when (destination) {
             MareaDestination.CHAT -> ChatHomeScreen(onBack = onChatBack, onOpenChatManagement = { onNavigate(MareaDestination.CHAT_MANAGEMENT) }, onOpenSettings = { onNavigate(MareaDestination.SETTINGS) })
             MareaDestination.CHAT_MANAGEMENT -> ChatManagementScreen(onBack = onChatBack)
             MareaDestination.SETTINGS -> SettingsHomeScreen(onNavigate = onNavigate, onOpenProfileEditor = onOpenProfileEditor, profileName = profileName, profileAvatarUri = profileAvatarUri, onAvatarClick = onAvatarClick)
+            MareaDestination.SETTINGS_PROFILE -> PersonalProfileScreen(name = profileName, partnerName = profilePartnerName, anniversary = profileAnniversary, avatarUri = profileAvatarUri, onBack = onChatBack, onChooseAvatar = onAvatarClick, onSave = onSaveProfile)
             MareaDestination.CHAT_MODEL_SETTINGS -> ChatModelSettingsScreen(onBack = onChatBack)
             MareaDestination.SETTINGS_APPEARANCE,
             MareaDestination.SETTINGS_CHAT,
