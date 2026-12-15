@@ -8,6 +8,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -125,6 +130,7 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
     var model by remember { mutableStateOf(prefs.getString("model_name", "") ?: "") }
     var apiKey by remember { mutableStateOf(prefs.getString("api_key", "") ?: "") }
     var saved by remember { mutableStateOf(false) }
+    var showApiKey by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 22.dp)) {
         Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -135,15 +141,29 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
             Spacer(Modifier.width(48.dp))
         }
         Spacer(Modifier.height(18.dp))
-        Text("模型连接", color = Muted, fontSize = 12.sp, letterSpacing = 1.sp)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(endpoint, { endpoint = it; saved = false }, Modifier.fillMaxWidth(), label = { Text("API 地址") }, placeholder = { Text("https://api.example.com/v1") }, singleLine = true)
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(model, { model = it; saved = false }, Modifier.fillMaxWidth(), label = { Text("模型名称") }, placeholder = { Text("例如 gpt-4o-mini") }, singleLine = true)
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(apiKey, { apiKey = it; saved = false }, Modifier.fillMaxWidth(), label = { Text("API Key") }, singleLine = true)
+        OutlinedTextField(
+            apiKey,
+            { apiKey = it; saved = false },
+            Modifier.fillMaxWidth(),
+            label = { Text("API Key") },
+            singleLine = true,
+            visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showApiKey = !showApiKey }) {
+                    Icon(
+                        if (showApiKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = if (showApiKey) "隐藏 API Key" else "显示 API Key",
+                        tint = Muted
+                    )
+                }
+            }
+        )
         Spacer(Modifier.height(10.dp))
-        Text("支持 OpenAI Chat Completions 兼容接口。配置保存在本机。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         Spacer(Modifier.height(22.dp))
         Button(
             onClick = {
@@ -169,6 +189,7 @@ fun SettingsHomeScreen(
     val prefs = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
     var modelName by remember { mutableStateOf(prefs.getString("model_name", null).orEmpty()) }
     var showAbout by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { modelName = prefs.getString("model_name", null).orEmpty() }
     val versionName = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
