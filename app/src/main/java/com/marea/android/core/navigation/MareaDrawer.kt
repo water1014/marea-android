@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalDrawerSheet
@@ -48,50 +49,44 @@ fun MareaDrawer(
         modifier = Modifier.fillMaxHeight().fillMaxWidth(MareaDimensions.DrawerWidthFraction),
         drawerContainerColor = MareaColors.Sidebar
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = MareaDimensions.DrawerHorizontalPadding)) {
+        Column(
+            Modifier.fillMaxSize()
+                .padding(start = MareaDimensions.DrawerHorizontalPadding, end = MareaDimensions.DrawerHorizontalPadding, top = 14.dp, bottom = 12.dp)
+        ) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
             ) {
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    "WHERE THE TIDE RETURNS",
-                    fontSize = 9.sp,
-                    letterSpacing = 1.8.sp,
-                    color = MareaColors.SecondaryText,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(Modifier.height(22.dp))
                 CompanionProfile(
                     leftAvatarUri, rightAvatarUri, leftName, rightName, daysTogether,
                     onLeftAvatarClick, onRightAvatarClick, onProfileClick
                 )
                 Spacer(Modifier.height(24.dp))
-                HorizontalDivider(color = MareaColors.Divider, thickness = 0.7.dp)
-                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = MareaColors.Divider.copy(alpha = 0.75f), thickness = 0.7.dp)
+                Spacer(Modifier.height(20.dp))
                 NavigationSection(
-                    "01 / DAILY LIFE",
+                    "日常",
                     listOf(MareaDestination.CHAT, MareaDestination.MOMENTS, MareaDestination.DIARY, MareaDestination.CALENDAR),
                     selected, onSelect
                 )
-                Spacer(Modifier.height(17.dp))
+                Spacer(Modifier.height(22.dp))
                 NavigationSection(
-                    "02 / COLLECTION",
+                    "收藏与记忆",
                     listOf(MareaDestination.LIBRARY, MareaDestination.ARCHIVE, MareaDestination.STUDY, MareaDestination.GALLERY),
                     selected, onSelect
                 )
-                Spacer(Modifier.height(17.dp))
+                Spacer(Modifier.height(22.dp))
                 NavigationSection(
-                    "03 / CREATIVE SPACE",
+                    "创作空间",
                     listOf(MareaDestination.STUDIO, MareaDestination.CONSOLE),
                     selected, onSelect
                 )
+                Spacer(Modifier.height(12.dp))
             }
-            HorizontalDivider(color = MareaColors.Divider, thickness = 0.7.dp)
+            HorizontalDivider(color = MareaColors.Divider.copy(alpha = 0.75f), thickness = 0.7.dp)
+            Spacer(Modifier.height(10.dp))
             DrawerItem(MareaDestination.SETTINGS, selected == MareaDestination.SETTINGS) {
                 onSelect(MareaDestination.SETTINGS)
             }
-            Spacer(Modifier.height(18.dp))
         }
     }
 }
@@ -108,35 +103,37 @@ private fun CompanionProfile(
     onProfileClick: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(horizontalArrangement = Arrangement.spacedBy((-10).dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy((-12).dp), verticalAlignment = Alignment.CenterVertically) {
             ProfileAvatar(leftAvatarUri, Color(0xFFE7E2DF), onLeftAvatarClick)
             ProfileAvatar(rightAvatarUri, Color(0xFFD8DDE0), onRightAvatarClick)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(0.9f).clickable(onClick = onProfileClick),
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth(0.88f).clip(RoundedCornerShape(10.dp)).clickable(onClick = onProfileClick).padding(vertical = 3.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(leftName, fontFamily = FontFamily.Serif, fontSize = 14.sp, color = MareaColors.PrimaryText, maxLines = 1)
             Text(rightName, fontFamily = FontFamily.Serif, fontSize = 14.sp, color = MareaColors.PrimaryText, maxLines = 1)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            HorizontalDivider(Modifier.width(38.dp), color = MareaColors.Divider, thickness = 0.8.dp)
-            Text("  ♡  ", fontSize = 17.sp, color = MareaColors.SecondaryText)
-            HorizontalDivider(Modifier.width(38.dp), color = MareaColors.Divider, thickness = 0.8.dp)
+            HorizontalDivider(Modifier.width(34.dp), color = MareaColors.Divider, thickness = 0.8.dp)
+            Text("  ♡  ", fontSize = 16.sp, color = MareaColors.SecondaryText)
+            HorizontalDivider(Modifier.width(34.dp), color = MareaColors.Divider, thickness = 0.8.dp)
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(daysTogether, fontFamily = FontFamily.Serif, fontSize = 24.sp, color = MareaColors.PrimaryText)
-            Spacer(Modifier.width(7.dp))
-            Text("DAYS", fontFamily = FontFamily.Serif, fontSize = 10.sp, letterSpacing = 1.4.sp, color = MareaColors.SecondaryText)
+            Text(daysTogether, fontFamily = FontFamily.Serif, fontSize = 25.sp, color = MareaColors.PrimaryText)
+            Spacer(Modifier.width(6.dp))
+            Text("天", fontFamily = FontFamily.Serif, fontSize = 12.sp, color = MareaColors.SecondaryText)
         }
         Text(
-            "EDIT PROFILE",
-            modifier = Modifier.clickable(onClick = onProfileClick).padding(top = 3.dp),
-            fontSize = 8.sp,
-            letterSpacing = 1.1.sp,
+            "编辑资料",
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onProfileClick).padding(horizontal = 10.dp, vertical = 6.dp),
+            fontSize = 10.sp,
+            letterSpacing = 0.6.sp,
             color = MareaColors.SecondaryText
         )
     }
@@ -163,7 +160,7 @@ private fun ProfileAvatar(uriString: String?, tint: Color, onClick: () -> Unit) 
         if (bitmap.value != null) {
             Image(
                 bitmap = bitmap.value!!.asImageBitmap(),
-                contentDescription = "Change avatar",
+                contentDescription = "更换头像",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
@@ -178,16 +175,16 @@ private fun NavigationSection(
     selected: MareaDestination,
     onSelect: (MareaDestination) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
             label,
-            fontSize = 8.sp,
-            letterSpacing = 1.2.sp,
-            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 12.dp, bottom = 5.dp),
+            fontSize = 11.sp,
+            letterSpacing = 0.8.sp,
+            fontWeight = FontWeight.Medium,
             color = MareaColors.SectionLabel,
             fontFamily = FontFamily.Serif
         )
-        Spacer(Modifier.height(6.dp))
         destinations.forEach { destination ->
             DrawerItem(destination, selected == destination) { onSelect(destination) }
         }
@@ -196,22 +193,42 @@ private fun NavigationSection(
 
 @Composable
 private fun DrawerItem(destination: MareaDestination, selected: Boolean, onClick: () -> Unit) {
-    Column {
-        Row(
-            Modifier.fillMaxWidth().height(50.dp).clickable(onClick = onClick),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                destination.title,
-                modifier = Modifier.weight(1f),
-                fontFamily = FontFamily.Serif,
-                fontSize = 17.sp,
-                letterSpacing = 0.25.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = MareaColors.PrimaryText
-            )
-            if (selected) Text("·", color = MareaColors.Accent, fontSize = 22.sp)
+    val itemShape = RoundedCornerShape(13.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .height(46.dp)
+            .clip(itemShape)
+            .background(if (selected) Color(0xFFE8E8E8) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            destination.drawerTitle(),
+            modifier = Modifier.weight(1f),
+            fontFamily = FontFamily.Serif,
+            fontSize = 16.sp,
+            letterSpacing = 0.15.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = MareaColors.PrimaryText
+        )
+        if (selected) {
+            Box(Modifier.size(5.dp).clip(CircleShape).background(MareaColors.Accent))
         }
-        HorizontalDivider(color = MareaColors.Divider, thickness = 0.6.dp)
     }
+}
+
+private fun MareaDestination.drawerTitle(): String = when (this) {
+    MareaDestination.CHAT -> "聊天"
+    MareaDestination.MOMENTS -> "动态"
+    MareaDestination.DIARY -> "日记"
+    MareaDestination.CALENDAR -> "日历"
+    MareaDestination.LIBRARY -> "资料库"
+    MareaDestination.ARCHIVE -> "记忆档案"
+    MareaDestination.STUDY -> "学习"
+    MareaDestination.GALLERY -> "相册"
+    MareaDestination.STUDIO -> "美化"
+    MareaDestination.CONSOLE -> "控制台"
+    MareaDestination.SETTINGS -> "设置"
+    else -> title
 }
