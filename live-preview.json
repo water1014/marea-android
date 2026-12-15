@@ -1,15 +1,15 @@
 {
   "enabled": true,
-  "background": "#FFFFFF",
-  "ink": "#1A1A1A",
-  "muted": "#8C8C8C",
-  "line": "#E8E8E8",
-  "horizontalPadding": 24,
-  "profileAvatarSize": 86,
-  "profileNameSize": 22,
-  "profileSectionGap": 26,
-  "groupGap": 19,
-  "rowHeight": 52,
-  "profilePageAvatarSize": 112,
-  "profilePageTopGap": 34
+  "background": "#F8F8F8",
+  "ink": "#171717",
+  "muted": "#858585",
+  "line": "#E3E3E3",
+  "horizontalPadding": 26,
+  "profileAvatarSize": 78,
+  "profileNameSize": 24,
+  "profileSectionGap": 30,
+  "groupGap": 24,
+  "rowHeight": 56,
+  "profilePageAvatarSize": 116,
+  "profilePageTopGap": 36
 }
