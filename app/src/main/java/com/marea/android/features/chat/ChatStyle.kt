@@ -74,7 +74,7 @@ object MareaChatStyleParser {
 
     private fun blocks(source: String): Map<String, Map<String, String>> {
         val result = LinkedHashMap<String, Map<String, String>>()
-        Regex("([.#a-zA-Z0-9_-]+)\\s*\\{([^}]*)}", RegexOption.DOT_MATCHES_ALL)
+        Regex("([.#a-zA-Z0-9_-]+)\\s*[{]([^}]*)[}]", RegexOption.DOT_MATCHES_ALL)
             .findAll(source)
             .forEach { match ->
                 val selector = match.groupValues[1].trim()
@@ -125,7 +125,7 @@ object MareaChatStyleParser {
     }
 
     fun parse(source: String): MareaChatStyle {
-        val blocks = blocks(source)
+        val blocks = runCatching { blocks(source) }.getOrDefault(emptyMap())
         val baseUser = ChatBubbleStyle(
             background = Color(0xFFF1EFEA),
             text = Color(0xFF2A2A28),
