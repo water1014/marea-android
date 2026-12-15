@@ -30,6 +30,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
@@ -196,7 +202,9 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
-    Column(Modifier.fillMaxSize().background(Color.White).imePadding()) {
+    Box(Modifier.fillMaxSize().imePadding()) {
+        ChatWallpaper(chatWallpaper)
+        Column(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxWidth()
                 .background(
@@ -213,7 +221,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                    Text("☰", fontSize = 18.sp, color = Color(0xFF2A2A28))
+                    Icon(Icons.Outlined.Menu, contentDescription = "菜单", tint = Color(0xFF2A2A28), modifier = Modifier.size(20.dp))
                 }
                 Text(
                     companionName,
@@ -224,34 +232,11 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     color = Color(0xFF22221F)
                 )
                 androidx.compose.material3.IconButton(onClick = onOpenChatManagement, modifier = Modifier.size(40.dp)) {
-                    Text("⋯", fontSize = 20.sp, color = Color(0xFF3C3F44))
+                    Icon(Icons.Outlined.MoreHoriz, contentDescription = "更多", tint = Color(0xFF3C3F44), modifier = Modifier.size(22.dp))
                 }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (!chatWallpaper.isNullOrBlank()) {
-                val wallpaperUri = remember(chatWallpaper) { Uri.parse(chatWallpaper) }
-                val wallpaperBitmap by produceState<android.graphics.Bitmap?>(null, wallpaperUri) {
-                    value = withContext(Dispatchers.IO) {
-                        runCatching {
-                            context.contentResolver.openInputStream(wallpaperUri)?.use { BitmapFactory.decodeStream(it) }
-                        }.getOrNull()
-                    }
-                }
-                if (wallpaperBitmap != null) {
-                    Image(
-                        bitmap = wallpaperBitmap!!.asImageBitmap(),
-                        contentDescription = "聊天背景壁纸",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.32f)))
-                } else {
-                    Box(Modifier.fillMaxSize().background(Color.White))
-                }
-            } else {
-                Box(Modifier.fillMaxSize().background(Color.White))
-            }
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal=12.dp, vertical=8.dp),
@@ -314,11 +299,11 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             }
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GlassRound("＋") { onOpenChatManagement() }
+                GlassRound(Icons.Outlined.Add, "添加") { onOpenChatManagement() }
                 Spacer(Modifier.width(8.dp))
-                GlassRound("☺") { draft += "😊" }
+                GlassRound(Icons.Outlined.Mood, "表情") { draft += "😊" }
                 Spacer(Modifier.width(8.dp))
-                GlassRound("☁") { wallpaperPicker.launch(arrayOf("image/*")) }
+                GlassRound(Icons.Outlined.Photo, "壁纸") { wallpaperPicker.launch(arrayOf("image/*")) }
                 Spacer(Modifier.weight(1f))
                 Surface(shape = RoundedCornerShape(14.dp), color = Color(0x12000000)) {
                     Text(
@@ -329,10 +314,11 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                GlassRound(if (isSending) "·" else if (draft.isNotBlank()) "↑" else "●") {
+                GlassRound(if (isSending) Icons.Outlined.MoreHoriz else Icons.Outlined.Send, "发送") {
                     if (!isSending && draft.isNotBlank()) sendMessage()
                 }
             }
+        }
         }
     }
     selectedMessage?.let { message ->
@@ -595,5 +581,43 @@ private fun GlassRound(symbol: String, onClick: () -> Unit) {
         Box(contentAlignment = Alignment.Center) {
             Text(symbol, fontSize = 15.sp, color = Color(0xFF4A4A46))
         }
+    }
+}
+
+@Composable
+private fun GlassRound(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Surface(
+        Modifier.size(38.dp).clickable(onClick = onClick),
+        shape = CircleShape,
+        color = Color.White.copy(alpha = 0.5f),
+        border = androidx.compose.foundation.BorderStroke(0.9.dp, Color.White.copy(alpha = 0.85f))
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = Color(0xFF4A4A46), modifier = Modifier.size(17.dp))
+        }
+    }
+}
+
+@Composable
+private fun ChatWallpaper(uriString: String?) {
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(null, uriString) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                if (uriString.isNullOrBlank()) null
+                else context.contentResolver.openInputStream(Uri.parse(uriString))?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = "聊天背景",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.26f)))
+    } else {
+        Box(Modifier.fillMaxSize().background(Color(0xFFFBFBF9)))
     }
 }
