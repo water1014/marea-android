@@ -13,13 +13,13 @@ import com.marea.android.features.chat.SettingsHomeScreen
 import com.marea.android.features.chat.SettingsSectionScreen
 
 @Composable
-fun MareaPageHost(destination: MareaDestination, onChatBack: () -> Unit = {}, onNavigate: (MareaDestination) -> Unit = {}, onOpenProfileEditor: () -> Unit = {}) {
+fun MareaPageHost(destination: MareaDestination, onChatBack: () -> Unit = {}, onNavigate: (MareaDestination) -> Unit = {}, onOpenProfileEditor: () -> Unit = {}, profileName: String = "Your name", profileAvatarUri: String? = null, onAvatarClick: () -> Unit = {}) {
     val stateHolder = rememberSaveableStateHolder()
     stateHolder.SaveableStateProvider(destination.name) {
         when (destination) {
             MareaDestination.CHAT -> ChatHomeScreen(onBack = onChatBack, onOpenChatManagement = { onNavigate(MareaDestination.CHAT_MANAGEMENT) }, onOpenSettings = { onNavigate(MareaDestination.SETTINGS) })
             MareaDestination.CHAT_MANAGEMENT -> ChatManagementScreen(onBack = onChatBack)
-            MareaDestination.SETTINGS -> SettingsHomeScreen(onNavigate = onNavigate, onOpenProfileEditor = onOpenProfileEditor)
+            MareaDestination.SETTINGS -> SettingsHomeScreen(onNavigate = onNavigate, onOpenProfileEditor = onOpenProfileEditor, profileName = profileName, profileAvatarUri = profileAvatarUri, onAvatarClick = onAvatarClick)
             MareaDestination.CHAT_MODEL_SETTINGS -> ChatModelSettingsScreen(onBack = onChatBack)
             MareaDestination.SETTINGS_APPEARANCE,
             MareaDestination.SETTINGS_CHAT,
