@@ -57,6 +57,8 @@ data class MareaApiConfig(
     }
 }
 
+data class MareaTestResult(val message: String, val workingBaseUrl: String?)
+
 data class MareaChatResult(val content: String, val reasoning: String?, val usageNote: String?)
 
 object MareaApi {
@@ -175,24 +177,55 @@ object MareaApi {
         }
     }
 
-    suspend fun test(cfg: MareaApiConfig): String = withContext(Dispatchers.IO) {
-        val started = System.currentTimeMillis()
-        val body = JSONObject()
-            .put("model", cfg.model)
-            .put("max_tokens", 1)
-            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "hi")))
-        val c = connect(cfg, cfg.endpoint("/chat/completions"), "POST")
-        try {
-            c.doOutput = true
-            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = c.responseCode
-            val text = readBody(code, if (code in 200..299) c.inputStream else c.errorStream)
-            if (code !in 200..299) throw IllegalStateException(errorOf(code, text))
-            val ms = System.currentTimeMillis() - started
-            "可用 · " + ms + "ms"
-        } finally {
-            c.disconnect()
+    suspend fun test(cfg: MareaApiConfig): MareaTestResult = withContext(Dispatchers.IO) {
+        val base = cfg.baseUrl.trim().trimEnd('/')
+        val candidates = buildList {
+            add(base)
+            if (!base.endsWith("/v1")) add(base + "/v1")
+            if (base.endsWith("/go")) {
+                add(base.removeSuffix("/go"))
+                add(base.removeSuffix("/go") + "/v1")
+            }
+            if (cfg.provider == MareaProvider.OPENCODE) {
+                add("https://opencode.ai/zen/v1")
+                add("https://opencode.ai/zen/go")
+                add("https://opencode.ai/inference/go")
+                add("https://opencode.ai/inference/v1")
+            }
+        }.map { it.trim().trimEnd('/') }.filter { it.isNotBlank() }.distinct()
+
+        var lastError = "连不上"
+        for (candidate in candidates) {
+            val probe = cfg.copy(baseUrl = candidate)
+            val started = System.currentTimeMillis()
+            try {
+                val body = JSONObject()
+                    .put("model", cfg.model)
+                    .put("max_tokens", 1)
+                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "hi")))
+                val c = connect(probe, probe.endpoint("/chat/completions"), "POST")
+                try {
+                    c.doOutput = true
+                    c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    val code = c.responseCode
+                    val text = readBody(code, if (code in 200..299) c.inputStream else c.errorStream)
+                    if (code in 200..299) {
+                        val ms = System.currentTimeMillis() - started
+                        return@withContext if (candidate == base) {
+                            MareaTestResult("可用 · " + ms + "ms", null)
+                        } else {
+                            MareaTestResult("可用 · " + ms + "ms，已换成 " + candidate, candidate)
+                        }
+                    }
+                    lastError = errorOf(code, text)
+                } finally {
+                    c.disconnect()
+                }
+            } catch (error: Exception) {
+                lastError = error.message ?: "连不上"
+            }
         }
+        MareaTestResult("都不通：" + lastError, null)
     }
 
     suspend fun chat(
