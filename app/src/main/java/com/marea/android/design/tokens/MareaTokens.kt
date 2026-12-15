@@ -17,7 +17,7 @@ object MareaColors {
 }
 
 object MareaDimensions {
-    val DrawerWidthFraction = 0.78f
+    val DrawerWidthFraction = 0.72f
     val PageHorizontalPadding = 22.dp
     val DrawerHorizontalPadding = 20.dp
     val StandardCornerRadius = 20.dp
