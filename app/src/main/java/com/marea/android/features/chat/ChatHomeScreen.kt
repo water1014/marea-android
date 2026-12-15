@@ -179,7 +179,6 @@ private fun LocalConversationScreen(character: ChatCharacter, preferences: andro
                 Text(character.name, fontFamily = FontFamily.Serif, fontSize = 18.sp, color = Color(0xFF292925))
                 if (character.description.isNotBlank()) Text(character.description, fontSize = 10.sp, color = Color(0xFF96948E), maxLines = 1)
             }
-            Text("⋯", modifier = Modifier.padding(horizontal = 8.dp), fontSize = 25.sp, color = Color(0xFF55534E))
         }
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
@@ -215,7 +214,6 @@ private fun LocalConversationScreen(character: ChatCharacter, preferences: andro
         }
         Column(Modifier.fillMaxWidth().background(Color(0xFFF9F9F7)).padding(horizontal = 12.dp, vertical = 9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("◉", modifier = Modifier.padding(end = 11.dp), fontSize = 21.sp, color = Color(0xFF66645E))
                 Surface(Modifier.weight(1f), shape = RoundedCornerShape(18.dp), color = Color(0xFFEDECE8)) {
                     BasicTextField(
                         value = draft,
@@ -240,10 +238,8 @@ private fun LocalConversationScreen(character: ChatCharacter, preferences: andro
                     }
                 ) { Text("发送", color = Color(0xFF343430), fontWeight = FontWeight.Medium) }
             }
-            Row(Modifier.fillMaxWidth().padding(start = 5.dp, top = 7.dp), horizontalArrangement = Arrangement.spacedBy(25.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 5.dp, top = 7.dp)) {
                 Text("☻", fontSize = 21.sp, color = Color(0xFF77756F), modifier = Modifier.clickable { draft += "😊" })
-                Text("＋", fontSize = 22.sp, color = Color(0xFF77756F))
-                Text("Aa", fontSize = 17.sp, color = Color(0xFF77756F))
             }
         }
     }
