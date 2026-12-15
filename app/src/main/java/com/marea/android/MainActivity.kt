@@ -3,28 +3,22 @@ package com.marea.android
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -56,7 +50,10 @@ private enum class MareaPage(val label: String) {
 private fun MareaApp() {
     var page by remember { mutableStateOf(MareaPage.Chat) }
     var drawerOpen by remember { mutableStateOf(true) }
+    var styleSource by remember { mutableStateOf(MareaStyleParser.defaultSource) }
+    val styles = remember(styleSource) { MareaStyleParser.parse(styleSource) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Open)
+
     LaunchedEffect(drawerOpen) {
         if (drawerOpen) drawerState.open() else drawerState.close()
     }
@@ -102,20 +99,19 @@ private fun MareaApp() {
                                 Text("☰", color = Ink, fontSize = 20.sp)
                             }
                         },
-                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                            containerColor = Paper
-                        )
+                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Paper)
                     )
                 }
             ) { padding ->
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                ) {
+                Box(Modifier.fillMaxSize().padding(padding)) {
                     when (page) {
-                        MareaPage.Chat -> ChatPreview()
-                        MareaPage.Studio -> StudioPreview()
+                        MareaPage.Chat -> ChatPreview(styles)
+                        MareaPage.Studio -> StudioPreview(
+                            source = styleSource,
+                            styles = styles,
+                            onSourceChange = { styleSource = it },
+                            onRestore = { styleSource = MareaStyleParser.defaultSource }
+                        )
                         else -> PlaceholderPage(page.label)
                     }
                 }
@@ -125,22 +121,13 @@ private fun MareaApp() {
 }
 
 @Composable
-private fun MareaDrawer(
-    selected: MareaPage,
-    onSelect: (MareaPage) -> Unit
-) {
+private fun MareaDrawer(selected: MareaPage, onSelect: (MareaPage) -> Unit) {
     ModalDrawerSheet(
-        modifier = Modifier
-            .fillMaxHeight()
-            .fillMaxWidth(0.84f),
+        modifier = Modifier.fillMaxHeight().fillMaxWidth(0.84f),
         drawerContainerColor = Paper,
         drawerShape = RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp)
-        ) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(34.dp))
             Text(
                 "RETURN TIDE",
@@ -150,52 +137,31 @@ private fun MareaDrawer(
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = FontFamily.Serif
             )
-            Spacer(Modifier.height(30.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(126.dp),
-                contentAlignment = Alignment.Center
-            ) {
+            Spacer(Modifier.height(24.dp))
+            Box(Modifier.fillMaxWidth().height(142.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
-                        Modifier
-                            .size(66.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFE8E7E2)),
+                        Modifier.size(68.dp).clip(CircleShape).background(Color(0xFFE8E7E2)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("M", fontFamily = FontFamily.Serif, fontSize = 28.sp, color = Ink)
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(9.dp))
                     Text("MAREA", fontFamily = FontFamily.Serif, fontSize = 18.sp, letterSpacing = 3.sp)
                     Text("SHAPE YOUR WORLD", fontSize = 8.sp, letterSpacing = 2.sp, color = Muted)
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            val items = listOf(
-                MareaPage.Chat,
-                MareaPage.Moments,
-                MareaPage.Radio,
-                MareaPage.Console,
-                MareaPage.Gallery,
-                MareaPage.Books,
-                MareaPage.Studio
-            )
-            items.forEach { item ->
-                DrawerRow(
-                    label = item.label,
-                    selected = selected == item,
-                    onClick = { onSelect(item) }
-                )
+            Spacer(Modifier.height(18.dp))
+            listOf(
+                MareaPage.Chat, MareaPage.Moments, MareaPage.Radio,
+                MareaPage.Console, MareaPage.Gallery, MareaPage.Books, MareaPage.Studio
+            ).forEach { item ->
+                DrawerRow(item.label, selected == item, { onSelect(item) })
             }
             Spacer(Modifier.weight(1f))
-            DrawerRow(
-                label = MareaPage.Settings.label,
-                selected = selected == MareaPage.Settings,
-                onClick = { onSelect(MareaPage.Settings) },
-                showPlus = true
-            )
+            DrawerRow(MareaPage.Settings.label, selected == MareaPage.Settings, {
+                onSelect(MareaPage.Settings)
+            }, showPlus = true)
             Spacer(Modifier.height(22.dp))
         }
     }
@@ -209,10 +175,7 @@ private fun DrawerRow(
     showPlus: Boolean = false
 ) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .height(58.dp)
-            .clickable(onClick = onClick),
+        Modifier.fillMaxWidth().height(58.dp).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -229,24 +192,17 @@ private fun DrawerRow(
 }
 
 @Composable
-private fun ChatPreview() {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 22.dp, vertical = 18.dp)
-    ) {
+private fun ChatPreview(styles: MareaStyles) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 18.dp)) {
         Text("A quiet place to return to.", fontFamily = FontFamily.Serif, fontSize = 26.sp, color = Ink)
         Spacer(Modifier.height(8.dp))
         Text("TODAY · 09:41", fontSize = 9.sp, letterSpacing = 2.sp, color = Muted)
         Spacer(Modifier.weight(1f))
-        MessageCard("Good morning. I saved you a little piece of the sea.", false)
-        MessageCard("I think I needed that today.", true)
+        MessageCard("Good morning. I saved you a little piece of the sea.", false, styles)
+        MessageCard("I think I needed that today.", true, styles)
         Spacer(Modifier.height(18.dp))
         Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(Color.White)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color.White)
                 .padding(horizontal = 18.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -257,53 +213,95 @@ private fun ChatPreview() {
 }
 
 @Composable
-private fun MessageCard(text: String, isUser: Boolean) {
+private fun MessageCard(text: String, isUser: Boolean, styles: MareaStyles) {
+    val bubble = if (isUser) styles.userBubble else styles.assistantBubble
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
     ) {
         Box(
-            Modifier
-                .widthIn(max = 285.dp)
-                .padding(vertical = 6.dp)
+            Modifier.widthIn(max = 285.dp).padding(vertical = 6.dp)
                 .clip(
                     RoundedCornerShape(
-                        topStart = 20.dp,
-                        topEnd = 20.dp,
-                        bottomEnd = if (isUser) 5.dp else 20.dp,
-                        bottomStart = if (isUser) 20.dp else 5.dp
+                        topStart = bubble.radius.dp,
+                        topEnd = bubble.radius.dp,
+                        bottomEnd = if (isUser) 5.dp else bubble.radius.dp,
+                        bottomStart = if (isUser) bubble.radius.dp else 5.dp
                     )
                 )
-                .background(if (isUser) Color(0xFFE5E9E7) else Color.White)
-                .padding(horizontal = 16.dp, vertical = 13.dp)
+                .background(bubble.background)
+                .padding(
+                    horizontal = bubble.horizontalPadding.dp,
+                    vertical = bubble.verticalPadding.dp
+                )
         ) {
-            Text(text, fontFamily = FontFamily.Serif, fontSize = 15.sp, color = Ink, lineHeight = 22.sp)
+            Text(
+                text,
+                fontFamily = FontFamily.Serif,
+                fontSize = 15.sp,
+                color = bubble.foreground,
+                lineHeight = 22.sp
+            )
         }
     }
 }
 
 @Composable
-private fun StudioPreview() {
-    Column(Modifier.fillMaxSize().padding(22.dp)) {
+private fun StudioPreview(
+    source: String,
+    styles: MareaStyles,
+    onSourceChange: (String) -> Unit,
+    onRestore: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp)
+    ) {
         Text("THEME WORKSHOP", fontSize = 10.sp, letterSpacing = 2.sp, color = Muted)
         Spacer(Modifier.height(8.dp))
         Text("Make it yours.", fontFamily = FontFamily.Serif, fontSize = 28.sp)
         Spacer(Modifier.height(22.dp))
         Text("LIVE PREVIEW", fontSize = 9.sp, letterSpacing = 2.sp, color = Muted)
         Spacer(Modifier.height(10.dp))
-        MessageCard("A little change can make a place feel like yours.", false)
-        Spacer(Modifier.height(24.dp))
-        Text("STYLE CONTROLS", fontSize = 9.sp, letterSpacing = 2.sp, color = Muted)
-        Spacer(Modifier.height(12.dp))
-        Text("The first version will add editable CSS-like rules, saved themes and instant preview.", fontSize = 14.sp, color = Ink, lineHeight = 22.sp)
-        Spacer(Modifier.height(20.dp))
-        listOf("Colors", "Typography", "Bubble shape", "Spacing", "Background").forEach {
-            Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(it, Modifier.weight(1f), fontFamily = FontFamily.Serif, fontSize = 16.sp)
-                Text("›", color = Muted, fontSize = 20.sp)
-            }
-            HorizontalDivider(color = Line)
+        MessageCard("A little change can make a place feel like yours.", false, styles)
+        MessageCard("And this one is yours to shape.", true, styles)
+        Spacer(Modifier.height(22.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("STYLE CODE", Modifier.weight(1f), fontSize = 10.sp, letterSpacing = 2.sp, color = Muted)
+            TextButton(onClick = onRestore) { Text("RESTORE") }
         }
+        Text(
+            "Edit the rules below. The native preview updates as you type.",
+            fontSize = 13.sp,
+            color = Muted,
+            lineHeight = 19.sp
+        )
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = source,
+            onValueChange = onSourceChange,
+            modifier = Modifier.fillMaxWidth().height(290.dp),
+            textStyle = TextStyle(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                color = Ink
+            ),
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(0xFF8DA0A5),
+                unfocusedBorderColor = Line,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White
+            )
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Supported now: background, color, border-radius and padding for .message-user and .message-assistant.",
+            fontSize = 12.sp,
+            color = Muted,
+            lineHeight = 18.sp
+        )
+        Spacer(Modifier.height(28.dp))
     }
 }
 
