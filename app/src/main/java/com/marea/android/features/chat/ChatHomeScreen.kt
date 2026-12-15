@@ -24,9 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Icon
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -139,7 +137,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         val apiSecret = apiKey.trim()
         if (apiEndpoint.isBlank() || apiModel.isBlank()) {
             isSending = false
-            showModelSettings = true
+            onOpenSettings()
             return
         }
         scope.launch {
@@ -258,7 +256,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             }
         }
         Row(Modifier.fillMaxWidth().background(Color.White).padding(start=12.dp,end=14.dp,top=9.dp,bottom=10.dp),verticalAlignment=Alignment.Bottom) {
-            androidx.compose.material3.IconButton(onClick={showMoreActions=true},modifier=Modifier.size(42.dp)) {
+            androidx.compose.material3.IconButton(onClick=onOpenChatManagement,modifier=Modifier.size(42.dp)) {
                 Icon(Icons.Filled.Add,contentDescription="添加",tint=Color(0xFF4A4D52))
             }
             Spacer(Modifier.width(5.dp))
