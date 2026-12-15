@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
@@ -48,10 +49,18 @@ private enum class MareaPage(val label: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MareaApp() {
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("marea_theme", android.content.Context.MODE_PRIVATE) }
     var page by remember { mutableStateOf(MareaPage.Chat) }
     var drawerOpen by remember { mutableStateOf(true) }
-    var styleSource by remember { mutableStateOf(MareaStyleParser.defaultSource) }
+    var styleSource by remember {
+        mutableStateOf(preferences.getString("style_source", MareaStyleParser.defaultSource) ?: MareaStyleParser.defaultSource)
+    }
     val styles = remember(styleSource) { MareaStyleParser.parse(styleSource) }
+
+    LaunchedEffect(styleSource) {
+        preferences.edit().putString("style_source", styleSource).apply()
+    }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Open)
 
     LaunchedEffect(drawerOpen) {
