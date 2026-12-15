@@ -93,10 +93,10 @@ fun SettingsSectionScreen(
                 }
             }
             MareaDestination.SETTINGS_STORAGE -> {
-                SectionRow("缓存占用", detail = cacheSize, showArrow = false) {}
+                SectionRow("缓存占用", detail = cacheSize, showArrow = false, enabled = false) {}
                 HorizontalDivider(color = SettingsLine)
                 SectionRow("清理缓存", detail = if (cacheCleared) "已清理" else "仅清理可重新生成的临时文件", action = "清理") {
-                    runCatching { context.cacheDir.deleteRecursively() }
+                    runCatching { context.cacheDir.listFiles()?.forEach { it.deleteRecursively() } }
                     cacheSize = readableSize(context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() })
                     cacheCleared = true
                 }
@@ -115,10 +115,11 @@ private fun SectionRow(
     detail: String? = null,
     action: String? = null,
     showArrow: Boolean = true,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = onClick).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
