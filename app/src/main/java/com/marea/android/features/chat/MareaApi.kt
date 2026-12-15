@@ -20,17 +20,26 @@ data class MareaApiConfig(
     val baseUrl: String,
     val model: String,
     val apiKey: String,
-    val sessionId: String
+    val sessionId: String,
+    val headersJson: String = ""
 ) {
     val isReady: Boolean get() = baseUrl.isNotBlank() && model.isNotBlank()
 
-    fun extraHeaders(): Map<String, String> = when (provider) {
-        MareaProvider.OPENCODE -> mapOf(
-            "HTTP-Referer" to "https://water1014.github.io/phone/",
-            "X-Title" to "XIAOWO",
-            "x-opencode-session" to sessionId
-        )
-        else -> emptyMap()
+    fun extraHeaders(): Map<String, String> {
+        val map = LinkedHashMap<String, String>()
+        if (provider == MareaProvider.OPENCODE) {
+            map["HTTP-Referer"] = "https://water1014.github.io/phone/"
+            map["X-Title"] = "XIAOWO"
+            map["x-opencode-session"] = sessionId
+        }
+        val raw = headersJson.trim()
+        if (raw.isNotEmpty()) {
+            runCatching {
+                val obj = JSONObject(if (raw.startsWith("{")) raw else "{" + raw + "}")
+                obj.keys().forEach { key -> map[key] = obj.optString(key) }
+            }
+        }
+        return map
     }
 
     fun endpoint(path: String): String {
@@ -77,7 +86,8 @@ object MareaApi {
             ?: p.getString("api_key", "").orEmpty()
         val session = p.getString("oc_session", null)
             ?: UUID.randomUUID().toString().also { p.edit().putString("oc_session", it).apply() }
-        return MareaApiConfig(provider, url, model, key, session)
+        val headers = p.getString("cfg_" + provider.id + "_headers", "").orEmpty()
+        return MareaApiConfig(provider, url, model, key, session, headers)
     }
 
     fun save(context: Context, cfg: MareaApiConfig) {
@@ -86,6 +96,7 @@ object MareaApi {
             .putString("cfg_" + cfg.provider.id + "_url", cfg.baseUrl.trim())
             .putString("cfg_" + cfg.provider.id + "_model", cfg.model.trim())
             .putString("cfg_" + cfg.provider.id + "_key", cfg.apiKey.trim())
+            .putString("cfg_" + cfg.provider.id + "_headers", cfg.headersJson.trim())
             .putString("api_endpoint", cfg.baseUrl.trim())
             .putString("model_name", cfg.model.trim())
             .putString("api_key", cfg.apiKey.trim())
