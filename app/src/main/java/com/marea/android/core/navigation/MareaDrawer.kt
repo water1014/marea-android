@@ -29,27 +29,48 @@ fun MareaDrawer(
         drawerContainerColor = MareaColors.Background
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = MareaDimensions.DrawerHorizontalPadding)) {
-            Spacer(Modifier.height(34.dp))
-            Text("RETURN TIDE", fontSize = 11.sp, letterSpacing = 2.4.sp,
-                color = MareaColors.SecondaryText, fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Serif)
-            Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
+            Spacer(Modifier.height(30.dp))
+            Text(
+                "潮汐归处",
+                fontSize = 13.sp,
+                letterSpacing = 1.5.sp,
+                color = MareaColors.SecondaryText,
+                fontFamily = FontFamily.Serif
+            )
+            Box(Modifier.fillMaxWidth().height(154.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(68.dp).clip(CircleShape).background(Color(0xFFE8E7E2)),
-                        contentAlignment = Alignment.Center) {
-                        Text("M", fontFamily = FontFamily.Serif, fontSize = 28.sp,
-                            color = MareaColors.PrimaryText)
+                    Box(
+                        Modifier.size(60.dp).clip(CircleShape).background(Color(0xFFE8E7E2)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "M",
+                            fontFamily = FontFamily.Serif,
+                            fontSize = 27.sp,
+                            color = MareaColors.PrimaryText
+                        )
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text("MAREA", fontFamily = FontFamily.Serif, fontSize = 18.sp, letterSpacing = 3.sp)
-                    Text("SHAPE YOUR WORLD", fontSize = 8.sp, letterSpacing = 2.sp,
-                        color = MareaColors.SecondaryText)
+                    Spacer(Modifier.height(9.dp))
+                    Text(
+                        "MAREA",
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 17.sp,
+                        letterSpacing = 2.5.sp
+                    )
+                    Text(
+                        "让灵感自由流动",
+                        fontSize = 10.sp,
+                        color = MareaColors.SecondaryText
+                    )
                 }
             }
             listOf(
-                MareaDestination.CHAT, MareaDestination.MOMENTS,
-                MareaDestination.RADIO, MareaDestination.CONSOLE,
-                MareaDestination.GALLERY, MareaDestination.BOOKS,
+                MareaDestination.CHAT,
+                MareaDestination.MOMENTS,
+                MareaDestination.RADIO,
+                MareaDestination.CONSOLE,
+                MareaDestination.GALLERY,
+                MareaDestination.BOOKS,
                 MareaDestination.STUDIO
             ).forEach { destination ->
                 DrawerItem(destination, selected == destination) { onSelect(destination) }
@@ -58,7 +79,7 @@ fun MareaDrawer(
             DrawerItem(MareaDestination.SETTINGS, selected == MareaDestination.SETTINGS) {
                 onSelect(MareaDestination.SETTINGS)
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(18.dp))
         }
     }
 }
@@ -71,13 +92,17 @@ private fun DrawerItem(
 ) {
     Column {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).clickable(onClick = onClick),
+            Modifier.fillMaxWidth().height(52.dp).clickable(onClick = onClick),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(destination.title, modifier = Modifier.weight(1f),
-                fontFamily = FontFamily.Serif, fontSize = 19.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = MareaColors.PrimaryText)
+            Text(
+                destination.title,
+                modifier = Modifier.weight(1f),
+                fontFamily = FontFamily.Serif,
+                fontSize = 18.sp,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                color = MareaColors.PrimaryText
+            )
             if (selected) Text("•", color = MareaColors.Accent, fontSize = 16.sp)
         }
         HorizontalDivider(color = MareaColors.Divider, thickness = 0.7.dp)
