@@ -1,0 +1,222 @@
+package com.marea.android.features.chat
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+
+enum class MareaProvider(val id: String, val label: String, val defaultUrl: String) {
+    DEEPSEEK("deepseek", "DeepSeek", "https://api.deepseek.com/v1"),
+    OPENCODE("opencode", "OpenCode Go", "https://opencode.ai/inference/go"),
+    CUSTOM("custom", "OpenAI 兼容", "")
+}
+
+data class MareaApiConfig(
+    val provider: MareaProvider,
+    val baseUrl: String,
+    val model: String,
+    val apiKey: String,
+    val sessionId: String
+) {
+    val isReady: Boolean get() = baseUrl.isNotBlank() && model.isNotBlank()
+
+    fun extraHeaders(): Map<String, String> = when (provider) {
+        MareaProvider.OPENCODE -> mapOf(
+            "HTTP-Referer" to "https://water1014.github.io/phone/",
+            "X-Title" to "XIAOWO",
+            "x-opencode-session" to sessionId
+        )
+        else -> emptyMap()
+    }
+
+    fun endpoint(path: String): String {
+        val base = baseUrl.trim().trimEnd('/')
+        if (base.endsWith(path)) return base
+        return when {
+            base.endsWith("/go") -> base + path
+            base.endsWith("/v1") -> base + path
+            else -> base + "/v1" + path
+        }
+    }
+}
+
+data class MareaChatResult(val content: String, val reasoning: String?, val usageNote: String?)
+
+object MareaApi {
+    private const val PREFS = "marea_gpt_chat"
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun inferProvider(legacyUrl: String): MareaProvider {
+        val u = legacyUrl.lowercase()
+        return when {
+            u.contains("opencode.ai") -> MareaProvider.OPENCODE
+            u.contains("deepseek") -> MareaProvider.DEEPSEEK
+            u.isBlank() -> MareaProvider.DEEPSEEK
+            else -> MareaProvider.CUSTOM
+        }
+    }
+
+    fun load(context: Context): MareaApiConfig {
+        val p = prefs(context)
+        val legacyUrl = p.getString("api_endpoint", "").orEmpty()
+        val provider = MareaProvider.values()
+            .firstOrNull { it.id == p.getString("provider", "") }
+            ?: inferProvider(legacyUrl)
+        val url = p.getString("cfg_" + provider.id + "_url", null)
+            ?.takeIf { it.isNotBlank() }
+            ?: (if (provider == MareaProvider.CUSTOM) legacyUrl else provider.defaultUrl)
+        val model = p.getString("cfg_" + provider.id + "_model", null)
+            ?: p.getString("model_name", "").orEmpty()
+        val key = p.getString("cfg_" + provider.id + "_key", null)
+            ?: p.getString("api_key", "").orEmpty()
+        val session = p.getString("oc_session", null)
+            ?: UUID.randomUUID().toString().also { p.edit().putString("oc_session", it).apply() }
+        return MareaApiConfig(provider, url, model, key, session)
+    }
+
+    fun save(context: Context, cfg: MareaApiConfig) {
+        prefs(context).edit()
+            .putString("provider", cfg.provider.id)
+            .putString("cfg_" + cfg.provider.id + "_url", cfg.baseUrl.trim())
+            .putString("cfg_" + cfg.provider.id + "_model", cfg.model.trim())
+            .putString("cfg_" + cfg.provider.id + "_key", cfg.apiKey.trim())
+            .putString("api_endpoint", cfg.baseUrl.trim())
+            .putString("model_name", cfg.model.trim())
+            .putString("api_key", cfg.apiKey.trim())
+            .apply()
+    }
+
+    fun systemPrompt(context: Context): String =
+        prefs(context).getString("system_prompt", "").orEmpty()
+
+    fun saveSystemPrompt(context: Context, text: String) {
+        prefs(context).edit().putString("system_prompt", text).apply()
+    }
+
+    private fun connect(cfg: MareaApiConfig, url: String, method: String): HttpURLConnection {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = method
+        c.connectTimeout = 15000
+        c.readTimeout = 120000
+        c.setRequestProperty("Content-Type", "application/json")
+        c.setRequestProperty("Accept", "application/json")
+        if (cfg.apiKey.isNotBlank()) c.setRequestProperty("Authorization", "Bearer " + cfg.apiKey)
+        cfg.extraHeaders().forEach { (k, v) -> c.setRequestProperty(k, v) }
+        return c
+    }
+
+    private fun readBody(code: Int, stream: java.io.InputStream?): String =
+        stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+
+    private fun errorOf(code: Int, body: String): String {
+        val detail = runCatching {
+            val o = JSONObject(body)
+            o.optJSONObject("error")?.optString("message")
+                ?: o.optString("message").takeIf { it.isNotBlank() }
+        }.getOrNull()
+        val base = when (code) {
+            401, 403 -> "Key 不对或请求头被覆盖"
+            404 -> "地址不匹配"
+            400 -> "参数或模型名有问题"
+            429 -> "额度或频率被限"
+            else -> "HTTP " + code
+        }
+        return if (detail.isNullOrBlank()) base else base + "｜" + detail
+    }
+
+    suspend fun listModels(cfg: MareaApiConfig): List<String> = withContext(Dispatchers.IO) {
+        val c = connect(cfg, cfg.endpoint("/models"), "GET")
+        try {
+            val code = c.responseCode
+            val body = readBody(code, if (code in 200..299) c.inputStream else c.errorStream)
+            if (code !in 200..299) throw IllegalStateException(errorOf(code, body))
+            val root = JSONObject(body)
+            val array = root.optJSONArray("data") ?: root.optJSONArray("models") ?: JSONArray()
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i)
+                    val id = item?.optString("id").orEmpty()
+                    if (id.isNotBlank()) add(id)
+                }
+            }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    suspend fun test(cfg: MareaApiConfig): String = withContext(Dispatchers.IO) {
+        val started = System.currentTimeMillis()
+        val body = JSONObject()
+            .put("model", cfg.model)
+            .put("max_tokens", 1)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "hi")))
+        val c = connect(cfg, cfg.endpoint("/chat/completions"), "POST")
+        try {
+            c.doOutput = true
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            val text = readBody(code, if (code in 200..299) c.inputStream else c.errorStream)
+            if (code !in 200..299) throw IllegalStateException(errorOf(code, text))
+            val ms = System.currentTimeMillis() - started
+            "可用 · " + ms + "ms"
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    suspend fun chat(
+        cfg: MareaApiConfig,
+        systemPrompt: String,
+        history: List<Pair<Boolean, String>>
+    ): MareaChatResult = withContext(Dispatchers.IO) {
+        val started = System.currentTimeMillis()
+        val messages = JSONArray()
+        if (systemPrompt.isNotBlank()) {
+            messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
+        }
+        history.forEach { (fromUser, text) ->
+            messages.put(JSONObject().put("role", if (fromUser) "user" else "assistant").put("content", text))
+        }
+        val body = JSONObject()
+            .put("model", cfg.model)
+            .put("messages", messages)
+            .put("stream", false)
+        val c = connect(cfg, cfg.endpoint("/chat/completions"), "POST")
+        try {
+            c.doOutput = true
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            val text = readBody(code, if (code in 200..299) c.inputStream else c.errorStream)
+            if (code !in 200..299) throw IllegalStateException(errorOf(code, text))
+            val root = JSONObject(text)
+            val payload = root.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+            val content = payload?.optString("content")?.trim().orEmpty()
+            val reasoning = payload?.optString("reasoning_content")
+                ?.ifBlank { payload.optString("reasoning") }
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
+            if (content.isBlank()) throw IllegalStateException("模型返回内容为空")
+            val usage = root.optJSONObject("usage")
+            val prompt = usage?.optInt("prompt_tokens", 0) ?: 0
+            val done = usage?.optInt("completion_tokens", 0) ?: 0
+            val cached = usage?.optInt("prompt_cache_hit_tokens", -1)?.takeIf { it >= 0 }
+                ?: usage?.optJSONObject("prompt_tokens_details")?.optInt("cached_tokens", 0)
+                ?: 0
+            val ms = System.currentTimeMillis() - started
+            val note = if (prompt > 0) {
+                "缓存 " + (cached * 100 / prompt) + "% · ↑" + prompt + " ↓" + done + " · " + ms + "ms"
+            } else {
+                ms.toString() + "ms"
+            }
+            MareaChatResult(content, reasoning, note)
+        } finally {
+            c.disconnect()
+        }
+    }
+}
