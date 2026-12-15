@@ -11,6 +11,8 @@ import com.marea.android.features.chat.ChatManagementScreen
 import com.marea.android.features.chat.ChatModelSettingsScreen
 import com.marea.android.features.chat.SettingsHomeScreen
 import com.marea.android.features.chat.SettingsSectionScreen
+import com.marea.android.features.chat.MareaMemoryScreen
+import com.marea.android.features.chat.MareaMemoryScreen
 import com.marea.android.features.chat.MareaStudioScreen
 import com.marea.android.features.chat.PersonalProfileScreen
 
@@ -33,6 +35,8 @@ fun MareaPageHost(destination: MareaDestination, onChatBack: () -> Unit = {}, on
             MareaDestination.SETTINGS_STORAGE,
             MareaDestination.SETTINGS_ABOUT -> SettingsSectionScreen(destination, onBack = onChatBack, onNavigate = onNavigate)
             MareaDestination.STUDIO -> MareaStudioScreen(onBack = onChatBack)
+            MareaDestination.ARCHIVE -> MareaMemoryScreen(onBack = onChatBack)
+            MareaDestination.ARCHIVE -> MareaMemoryScreen(onBack = onChatBack)
             else -> Box(Modifier.fillMaxSize())
         }
     }
