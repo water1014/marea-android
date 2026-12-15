@@ -67,7 +67,8 @@ private data class ChatMessage(
     val fromUser: Boolean,
     val at: Long = System.currentTimeMillis(),
     val isError: Boolean = false,
-    val reasoning: String? = null
+    val reasoning: String? = null,
+    val usage: String? = null
 )
 
 @Composable
@@ -94,28 +95,31 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     }
     var draft by remember { mutableStateOf("") }
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
-    var endpoint by remember { mutableStateOf(preferences.getString("api_endpoint", "") ?: "") }
-    var apiKey by remember { mutableStateOf(preferences.getString("api_key", "") ?: "") }
-    var model by remember { mutableStateOf(preferences.getString("model_name", "") ?: "") }
+    var editingId by remember { mutableStateOf<String?>(null) }
     var isSending by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
     fun saveMessages() {
         val array = JSONArray()
-        messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser).put("at", it.at).put("isError", it.isError).put("reasoning", it.reasoning ?: "")) }
+        messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser).put("at", it.at).put("isError", it.isError).put("reasoning", it.reasoning ?: "").put("usage", it.usage ?: "")) }
         preferences.edit().putString("messages", array.toString()).apply()
     }
 
     fun sendMessage() {
         val prompt = draft.trim()
         if (prompt.isEmpty() || isSending) return
-        val apiEndpoint = preferences.getString("api_endpoint", "").orEmpty().trim().also { endpoint = it }
-        val apiModel = preferences.getString("model_name", "").orEmpty().trim().also { model = it }
-        val apiSecret = preferences.getString("api_key", "").orEmpty().trim().also { apiKey = it }
-        if (apiEndpoint.isBlank() || apiModel.isBlank()) {
+        val cfg = MareaApi.load(context)
+        if (!cfg.isReady) {
             onOpenSettings()
             return
+        }
+        editingId?.let { editing ->
+            val index = messages.indexOfFirst { it.id == editing }
+            if (index >= 0) {
+                while (messages.size > index) messages.removeAt(messages.lastIndex)
+            }
+            editingId = null
         }
         messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true))
         saveMessages()
@@ -123,12 +127,18 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         isSending = true
         scope.launch {
             try {
-                val systemPrompt = preferences.getString("system_prompt", "").orEmpty()
+                val systemPrompt = MareaApi.systemPrompt(context)
                 val history = messages.filter { !it.isError }.takeLast(40).map { it.fromUser to it.text }
-                val (reply, reasoning) = withContext(Dispatchers.IO) {
-                    requestChatCompletion(apiEndpoint, apiSecret, apiModel, systemPrompt, history)
-                }
-                messages.add(ChatMessage(UUID.randomUUID().toString(), reply, false, reasoning = reasoning))
+                val result = withContext(Dispatchers.IO) { MareaApi.chat(cfg, systemPrompt, history) }
+                messages.add(
+                    ChatMessage(
+                        UUID.randomUUID().toString(),
+                        result.content,
+                        false,
+                        reasoning = result.reasoning,
+                        usage = result.usageNote
+                    )
+                )
                 saveMessages()
             } catch (error: Exception) {
                 val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
@@ -149,22 +159,26 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         saveMessages()
         selectedMessage = null
         isSending = true
-        val apiEndpoint = preferences.getString("api_endpoint", "").orEmpty().trim().also { endpoint = it }
-        val apiModel = preferences.getString("model_name", "").orEmpty().trim().also { model = it }
-        val apiSecret = preferences.getString("api_key", "").orEmpty().trim().also { apiKey = it }
-        if (apiEndpoint.isBlank() || apiModel.isBlank()) {
+        val cfg = MareaApi.load(context)
+        if (!cfg.isReady) {
             isSending = false
             onOpenSettings()
             return
         }
         scope.launch {
             try {
-                val systemPrompt = preferences.getString("system_prompt", "").orEmpty()
+                val systemPrompt = MareaApi.systemPrompt(context)
                 val history = messages.filter { !it.isError }.takeLast(40).map { it.fromUser to it.text }
-                val (reply, reasoning) = withContext(Dispatchers.IO) {
-                    requestChatCompletion(apiEndpoint, apiSecret, apiModel, systemPrompt, history)
-                }
-                messages.add(ChatMessage(UUID.randomUUID().toString(), reply, false, reasoning = reasoning))
+                val result = withContext(Dispatchers.IO) { MareaApi.chat(cfg, systemPrompt, history) }
+                messages.add(
+                    ChatMessage(
+                        UUID.randomUUID().toString(),
+                        result.content,
+                        false,
+                        reasoning = result.reasoning,
+                        usage = result.usageNote
+                    )
+                )
                 saveMessages()
             } catch (error: Exception) {
                 val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
@@ -294,6 +308,13 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                             Text("重新生成", color = Color(0xFF111111))
                         }
                     }
+                    if (message.fromUser && !isSending) {
+                        TextButton(onClick = {
+                            editingId = message.id
+                            draft = message.text
+                            selectedMessage = null
+                        }) { Text("编辑", color = Color(0xFF111111)) }
+                    }
                     TextButton(onClick = { messages.removeAll { it.id == message.id }; saveMessages(); selectedMessage = null }) {
                         Text("删除", color = Color(0xFF111111))
                     }
@@ -302,59 +323,6 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             },
             containerColor = Color.White
         )
-    }
-}
-
-private suspend fun requestChatCompletion(
-    endpoint: String,
-    apiKey: String,
-    model: String,
-    systemPrompt: String,
-    history: List<Pair<Boolean, String>>
-): Pair<String, String?> {
-    val base = endpoint.trim().trimEnd('/')
-    val requestUrl = when {
-        base.endsWith("/chat/completions") -> base
-        base.endsWith("/v1") -> base + "/chat/completions"
-        else -> base + "/v1/chat/completions"
-    }
-    val requestMessages = JSONArray()
-    if (systemPrompt.isNotBlank()) {
-        requestMessages.put(JSONObject().put("role", "system").put("content", systemPrompt))
-    }
-    history.forEach { (fromUser, text) ->
-        requestMessages.put(JSONObject().put("role", if (fromUser) "user" else "assistant").put("content", text))
-    }
-    val body = JSONObject().put("model", model).put("messages", requestMessages).put("stream", false)
-    val connection = (URL(requestUrl).openConnection() as HttpURLConnection).apply {
-        requestMethod = "POST"
-        connectTimeout = 20000
-        readTimeout = 90000
-        doOutput = true
-        setRequestProperty("Content-Type", "application/json")
-        setRequestProperty("Accept", "application/json")
-        if (apiKey.isNotBlank()) setRequestProperty("Authorization", "Bearer " + apiKey)
-    }
-    try {
-        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-        val status = connection.responseCode
-        val responseText = (if (status in 200..299) connection.inputStream else connection.errorStream)
-            ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-        if (status !in 200..299) {
-            val detail = runCatching { JSONObject(responseText).optJSONObject("error")?.optString("message") }.getOrNull()
-            throw IllegalStateException("HTTP " + status + if (!detail.isNullOrBlank()) "：" + detail else "")
-        }
-        val payload = JSONObject(responseText).optJSONArray("choices")
-            ?.optJSONObject(0)?.optJSONObject("message")
-        val content = payload?.optString("content")?.trim().orEmpty()
-        val reasoning = payload?.optString("reasoning_content")
-            ?.ifBlank { payload.optString("reasoning") }
-            ?.trim()
-            ?.takeIf { it.isNotBlank() }
-        if (content.isBlank()) throw IllegalStateException("模型返回内容为空")
-        return content to reasoning
-    } finally {
-        connection.disconnect()
     }
 }
 
@@ -391,7 +359,8 @@ private fun readChatMessages(raw: String): List<ChatMessage> = runCatching {
                 item.optString("id").ifBlank { UUID.randomUUID().toString() }, text,
                 item.optBoolean("fromUser"), item.optLong("at", 0L),
                 item.optBoolean("isError", false),
-                item.optString("reasoning").takeIf { it.isNotBlank() }
+                item.optString("reasoning").takeIf { it.isNotBlank() },
+                item.optString("usage").takeIf { it.isNotBlank() }
             ))
         }
     }
@@ -445,6 +414,16 @@ private fun MareaMessageBlock(
                     lineHeight = 23.sp
                 )
             }
+        }
+        if (!message.usage.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                message.usage!!,
+                fontFamily = MareaSerif,
+                fontSize = 9.sp,
+                letterSpacing = 0.8.sp,
+                color = Color(0xFFB0AEA8)
+            )
         }
     }
 }
