@@ -136,7 +136,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         scope.launch {
             try {
                 val systemPrompt = MareaApi.systemPrompt(context)
-                val history = messages.filter { !it.isError }.takeLast(40).map { it.fromUser to it.text }
+                val history = messages.filter { !it.isError }.takeLast(cfg.contextLimit.coerceIn(2, 200)).map { it.fromUser to it.text }
                 val result = withContext(Dispatchers.IO) { MareaApi.chat(cfg, systemPrompt, history) }
                 messages.add(
                     ChatMessage(
@@ -176,7 +176,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         scope.launch {
             try {
                 val systemPrompt = MareaApi.systemPrompt(context)
-                val history = messages.filter { !it.isError }.takeLast(40).map { it.fromUser to it.text }
+                val history = messages.filter { !it.isError }.takeLast(cfg.contextLimit.coerceIn(2, 200)).map { it.fromUser to it.text }
                 val result = withContext(Dispatchers.IO) { MareaApi.chat(cfg, systemPrompt, history) }
                 messages.add(
                     ChatMessage(
