@@ -198,7 +198,7 @@ private fun NavigationSection(
 private fun DrawerItem(destination: MareaDestination, selected: Boolean, onClick: () -> Unit) {
     Column {
         Row(
-            Modifier.fillMaxWidth().height(43.dp).clickable(onClick = onClick),
+            Modifier.fillMaxWidth().height(50.dp).clickable(onClick = onClick),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
