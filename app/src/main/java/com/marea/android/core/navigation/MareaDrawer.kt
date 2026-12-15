@@ -210,16 +210,26 @@ private fun DrawerItem(destination: MareaDestination, selected: Boolean, onClick
             .padding(horizontal = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            destination.title.uppercase(),
-            modifier = Modifier.weight(1f),
-            fontFamily = FontFamily.Serif,
-            fontSize = 15.sp,
-            letterSpacing = 1.1.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) MareaColors.PrimaryText else Color(0xFF716F68),
-            maxLines = 1
-        )
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                destination.title.uppercase(),
+                fontFamily = FontFamily.Serif,
+                fontSize = 14.sp,
+                letterSpacing = 1.1.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) MareaColors.PrimaryText else Color(0xFF716F68),
+                maxLines = 1
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                destination.cnTitle,
+                fontFamily = FontFamily.Serif,
+                fontSize = 9.5.sp,
+                letterSpacing = 0.3.sp,
+                color = MareaColors.SectionLabel,
+                maxLines = 1
+            )
+        }
         if (selected) {
             Box(Modifier.size(5.dp).clip(CircleShape).background(MareaColors.Accent))
         }
