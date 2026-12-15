@@ -175,7 +175,10 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
                             provider == MareaProvider.CUSTOM -> ""
                             else -> provider.defaultUrl
                         }
-                        config = config.copy(provider = provider, baseUrl = url)
+                        val builtIn = if (provider == MareaProvider.OPENCODE && config.headersJson.isBlank())
+                            "{\"HTTP-Referer\":\"https://water1014.github.io/phone/\",\"X-Title\":\"XIAOWO\"}"
+                        else config.headersJson
+                        config = config.copy(provider = provider, baseUrl = url, headersJson = builtIn)
                         saved = false
                         models = emptyList()
                         status = ""
@@ -268,7 +271,7 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
             config.headersJson,
             { config = config.copy(headersJson = it); saved = false },
             Modifier.fillMaxWidth(),
-            label = { Text("自定义请求头（JSON，可留空）") },
+            label = { Text("请求头（OpenCode 已内置，可留空）") },
             placeholder = { Text("可留空，例 X-Title: XIAOWO") },
             minLines = 2,
             maxLines = 4
