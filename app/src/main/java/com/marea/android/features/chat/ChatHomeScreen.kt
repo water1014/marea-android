@@ -77,11 +77,23 @@ fun ChatHomeScreen() {
                 TextButton(onClick = ::openNewCharacter) { Text("+", color = Color(0xFF343430), fontSize = 24.sp) }
             }
             if (characters.isEmpty()) {
-                Column(Modifier.fillMaxSize().padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Surface(Modifier.size(58.dp), shape = CircleShape, color = Color(0xFF111111)) {
+                Column(
+                    Modifier.fillMaxSize().padding(bottom = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Surface(
+                        Modifier.size(66.dp).clickable(onClick = ::openNewCharacter),
+                        shape = CircleShape,
+                        color = Color(0xFF111111)
+                    ) {
                         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                            Text("♡", fontSize = 26.sp, color = Color(0xFFFFFFFF))
+                            Text("♡", fontSize = 28.sp, color = Color.White)
                         }
+                    }
+                    Spacer(Modifier.size(14.dp))
+                    TextButton(onClick = ::openNewCharacter) {
+                        Text("添加角色", color = Color(0xFF111111), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             } else {
