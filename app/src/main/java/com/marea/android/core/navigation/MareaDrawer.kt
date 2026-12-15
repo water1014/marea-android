@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
@@ -33,7 +31,7 @@ fun MareaDrawer(
         drawerContainerColor = Color(0xF7FFFFFF)
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = MareaDimensions.DrawerHorizontalPadding)) {
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(18.dp))
             Text(
                 "WHERE THE TIDE RETURNS",
                 fontSize = 9.sp,
@@ -69,54 +67,58 @@ fun MareaDrawer(
 
 @Composable
 private fun CompanionProfile() {
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier
-                .size(68.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFFE7EEF0), Color(0xFFD5E0E2), Color(0xFFF0F1EE))
-                    )
-                ),
-            contentAlignment = Alignment.Center
+        Row(
+            horizontalArrangement = Arrangement.spacedBy((-10).dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Person,
-                contentDescription = "Companion avatar",
-                tint = Color(0xFF82969B),
-                modifier = Modifier.size(34.dp)
-            )
+            ProfileAvatar("S", Color(0xFFE7E2DF))
+            ProfileAvatar("A", Color(0xFFD8DDE0))
         }
-        Spacer(Modifier.width(14.dp))
-        Column(verticalArrangement = Arrangement.Center) {
-            Text(
-                "COMPANION",
-                fontSize = 9.sp,
-                letterSpacing = 1.5.sp,
-                color = MareaColors.SecondaryText,
-                fontFamily = FontFamily.Cursive,
-                fontWeight = FontWeight.Medium
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                "Your person",
-                fontSize = 22.sp,
-                color = MareaColors.PrimaryText,
-                fontFamily = FontFamily.Cursive
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "TOGETHER FOR  —  DAYS",
-                fontSize = 8.sp,
-                letterSpacing = 0.8.sp,
-                color = MareaColors.Accent,
-                fontFamily = FontFamily.Cursive
-            )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(0.76f),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Sia", fontFamily = FontFamily.Cursive, fontSize = 17.sp, color = MareaColors.PrimaryText)
+            Text("Archer", fontFamily = FontFamily.Cursive, fontSize = 17.sp, color = MareaColors.PrimaryText)
         }
+        Spacer(Modifier.height(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            HorizontalDivider(Modifier.width(38.dp), color = MareaColors.Divider, thickness = 0.8.dp)
+            Text("  ♡  ", fontSize = 17.sp, color = MareaColors.SecondaryText)
+            HorizontalDivider(Modifier.width(38.dp), color = MareaColors.Divider, thickness = 0.8.dp)
+        }
+        Spacer(Modifier.height(5.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("218", fontFamily = FontFamily.Serif, fontSize = 29.sp, color = MareaColors.PrimaryText)
+            Spacer(Modifier.width(7.dp))
+            Text("DAYS", fontFamily = FontFamily.Serif, fontSize = 11.sp, letterSpacing = 1.4.sp, color = MareaColors.SecondaryText)
+        }
+    }
+}
+
+@Composable
+private fun ProfileAvatar(letter: String, tint: Color) {
+    Box(
+        modifier = Modifier
+            .size(66.dp)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(Color.White, tint, Color(0xFFF4F2F0)))),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            letter,
+            fontFamily = FontFamily.Cursive,
+            fontSize = 30.sp,
+            color = Color(0xFF777477)
+        )
     }
 }
 
