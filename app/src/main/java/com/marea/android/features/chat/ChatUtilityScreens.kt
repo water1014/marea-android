@@ -37,13 +37,13 @@ fun ChatManagementScreen(onBack: () -> Unit = {}) {
                     for (i in 0 until array.length()) {
                         val item = array.getJSONObject(i)
                         append(if (item.optBoolean("fromUser")) "我" else "对话对象")
-                        append("\\n")
+                        append("\n")
                         append(item.optString("text"))
-                        append("\\n\\n")
+                        append("\n\n")
                     }
                 }
             }.getOrDefault("")
-            val result = runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(transcript.toByteArray(Charsets.UTF_8)) } }
+            val result = runCatching { (context.contentResolver.openOutputStream(uri) ?: error("无法创建文件")).use { it.write(transcript.toByteArray(Charsets.UTF_8)) } }
             exportStatus = if (result.isSuccess) "聊天记录已导出" else "导出失败，请重试"
         }
     }
