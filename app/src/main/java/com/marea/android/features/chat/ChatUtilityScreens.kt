@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.core.preview.MareaLivePreview
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFF1A1A1A)
@@ -138,13 +139,14 @@ fun ChatManagementScreen(onBack: () -> Unit = {}) {
 @Composable
 fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
-    var endpoint by remember { mutableStateOf(prefs.getString("api_endpoint", "") ?: "") }
-    var model by remember { mutableStateOf(prefs.getString("model_name", "") ?: "") }
-    var apiKey by remember { mutableStateOf(prefs.getString("api_key", "") ?: "") }
+    val scope = rememberCoroutineScope()
+    var config by remember { mutableStateOf(MareaApi.load(context)) }
+    var models by remember { mutableStateOf<List<String>>(emptyList()) }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf("") }
+    var showKey by remember { mutableStateOf(false) }
+    var systemPrompt by remember { mutableStateOf(MareaApi.systemPrompt(context)) }
     var saved by remember { mutableStateOf(false) }
-    var showApiKey by remember { mutableStateOf(false) }
-    var systemPrompt by remember { mutableStateOf(prefs.getString("system_prompt", "") ?: "") }
 
     Column(
         Modifier.fillMaxSize().background(Color.White).imePadding()
@@ -152,36 +154,137 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
             .padding(horizontal = 22.dp)
     ) {
         Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("‹  返回", color = Ink, fontSize = 15.sp) }
+            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
+                Text("‹  返回", color = Ink, fontSize = 15.sp)
+            }
             Spacer(Modifier.weight(1f))
             Text("聊天模型", color = Ink, fontFamily = FontFamily.Serif, fontSize = 18.sp)
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(48.dp))
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(10.dp))
+        Text("服务商", color = Muted, fontSize = 12.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(endpoint, { endpoint = it; saved = false }, Modifier.fillMaxWidth(), label = { Text("API 地址") }, placeholder = { Text("https://api.example.com/v1") }, singleLine = true)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MareaProvider.values().forEach { provider ->
+                val active = config.provider == provider
+                Surface(
+                    modifier = Modifier.clickable {
+                        val url = when {
+                            provider == config.provider -> config.baseUrl
+                            provider == MareaProvider.CUSTOM -> ""
+                            else -> provider.defaultUrl
+                        }
+                        config = config.copy(provider = provider, baseUrl = url)
+                        saved = false
+                        models = emptyList()
+                        status = ""
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (active) Ink else Color(0xFFF3F3F1)
+                ) {
+                    Text(
+                        provider.label,
+                        Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        fontSize = 13.sp,
+                        color = if (active) Color.White else Ink,
+                        fontFamily = FontFamily.Serif
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            config.baseUrl,
+            { config = config.copy(baseUrl = it); saved = false },
+            Modifier.fillMaxWidth(),
+            label = { Text("API 地址") },
+            placeholder = { Text("https://api.example.com/v1") },
+            singleLine = true
+        )
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(model, { model = it; saved = false }, Modifier.fillMaxWidth(), label = { Text("模型名称") }, placeholder = { Text("例如 gpt-4o-mini") }, singleLine = true)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                config.model,
+                { config = config.copy(model = it); saved = false },
+                Modifier.weight(1f),
+                label = { Text("模型") },
+                placeholder = { Text("deepseek-chat") },
+                singleLine = true
+            )
+            Spacer(Modifier.width(8.dp))
+            TextButton(
+                enabled = busy.isBlank() && config.baseUrl.isNotBlank(),
+                onClick = {
+                    busy = "models"
+                    status = ""
+                    scope.launch {
+                        try {
+                            models = MareaApi.listModels(config)
+                            status = if (models.isEmpty()) "没拉到模型" else "拉到 " + models.size + " 个"
+                        } catch (error: Exception) {
+                            status = error.message ?: "拉取失败"
+                        } finally {
+                            busy = ""
+                        }
+                    }
+                }
+            ) { Text(if (busy == "models") "拉取中…" else "拉取", color = Ink) }
+        }
+        if (models.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            models.take(40).forEach { id ->
+                Text(
+                    (if (id == config.model) "● " else "○ ") + id,
+                    Modifier.fillMaxWidth()
+                        .clickable { config = config.copy(model = id); saved = false }
+                        .padding(vertical = 6.dp),
+                    fontSize = 13.sp,
+                    color = if (id == config.model) Ink else Muted,
+                    fontFamily = FontFamily.Serif
+                )
+            }
+        }
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
-            apiKey,
-            { apiKey = it; saved = false },
+            config.apiKey,
+            { config = config.copy(apiKey = it); saved = false },
             Modifier.fillMaxWidth(),
             label = { Text("API Key") },
             singleLine = true,
-            visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+            visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
-                IconButton(onClick = { showApiKey = !showApiKey }) {
+                IconButton(onClick = { showKey = !showKey }) {
                     Icon(
-                        if (showApiKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                        contentDescription = if (showApiKey) "隐藏 API Key" else "显示 API Key",
+                        if (showKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                        contentDescription = "显示 Key",
                         tint = Muted
                     )
                 }
             }
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                enabled = busy.isBlank() && config.isReady,
+                onClick = {
+                    busy = "test"
+                    status = ""
+                    scope.launch {
+                        try {
+                            status = MareaApi.test(config)
+                        } catch (error: Exception) {
+                            status = error.message ?: "测试失败"
+                        } finally {
+                            busy = ""
+                        }
+                    }
+                }
+            ) { Text(if (busy == "test") "测试中…" else "测试连接", color = Ink) }
+            Spacer(Modifier.width(10.dp))
+            Text(status, color = Muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             systemPrompt,
             { systemPrompt = it; saved = false },
@@ -191,21 +294,19 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
             minLines = 4,
             maxLines = 10
         )
-        Spacer(Modifier.height(10.dp))
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
         Button(
             onClick = {
-                prefs.edit().putString("api_endpoint", endpoint.trim())
-                    .putString("api_key", apiKey.trim())
-                    .putString("model_name", model.trim())
-                    .putString("system_prompt", systemPrompt.trim()).apply()
+                MareaApi.save(context, config)
+                MareaApi.saveSystemPrompt(context, systemPrompt.trim())
                 saved = true
             },
-            enabled = endpoint.isNotBlank() && model.isNotBlank(),
+            enabled = config.baseUrl.isNotBlank() && config.model.isNotBlank(),
             colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().height(48.dp)
         ) { Text(if (saved) "已保存" else "保存设置") }
+        Spacer(Modifier.height(28.dp))
     }
 }
 
