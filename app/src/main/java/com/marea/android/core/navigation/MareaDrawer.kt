@@ -1,29 +1,41 @@
 package com.marea.android.core.navigation
 
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.tokens.MareaColors
 import com.marea.android.design.tokens.MareaDimensions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun MareaDrawer(
     selected: MareaDestination,
+    leftAvatarUri: String?,
+    rightAvatarUri: String?,
+    onLeftAvatarClick: () -> Unit,
+    onRightAvatarClick: () -> Unit,
     onSelect: (MareaDestination) -> Unit
 ) {
     ModalDrawerSheet(
@@ -41,7 +53,7 @@ fun MareaDrawer(
                 fontWeight = FontWeight.Medium
             )
             Spacer(Modifier.height(22.dp))
-            CompanionProfile()
+            CompanionProfile(leftAvatarUri, rightAvatarUri, onLeftAvatarClick, onRightAvatarClick)
             Spacer(Modifier.height(24.dp))
             HorizontalDivider(color = MareaColors.Divider, thickness = 0.7.dp)
             Spacer(Modifier.height(10.dp))
@@ -66,17 +78,19 @@ fun MareaDrawer(
 }
 
 @Composable
-private fun CompanionProfile() {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+private fun CompanionProfile(
+    leftAvatarUri: String?,
+    rightAvatarUri: String?,
+    onLeftAvatarClick: () -> Unit,
+    onRightAvatarClick: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             horizontalArrangement = Arrangement.spacedBy((-10).dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ProfileAvatar("S", Color(0xFFE7E2DF))
-            ProfileAvatar("A", Color(0xFFD8DDE0))
+            ProfileAvatar(leftAvatarUri, "S", Color(0xFFE7E2DF), onLeftAvatarClick)
+            ProfileAvatar(rightAvatarUri, "A", Color(0xFFD8DDE0), onRightAvatarClick)
         }
         Spacer(Modifier.height(8.dp))
         Row(
@@ -87,10 +101,7 @@ private fun CompanionProfile() {
             Text("Archer", fontFamily = FontFamily.Cursive, fontSize = 17.sp, color = MareaColors.PrimaryText)
         }
         Spacer(Modifier.height(8.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             HorizontalDivider(Modifier.width(38.dp), color = MareaColors.Divider, thickness = 0.8.dp)
             Text("  ♡  ", fontSize = 17.sp, color = MareaColors.SecondaryText)
             HorizontalDivider(Modifier.width(38.dp), color = MareaColors.Divider, thickness = 0.8.dp)
@@ -105,20 +116,42 @@ private fun CompanionProfile() {
 }
 
 @Composable
-private fun ProfileAvatar(letter: String, tint: Color) {
+private fun ProfileAvatar(uriString: String?, fallback: String, tint: Color, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val bitmap = produceState<android.graphics.Bitmap?>(initialValue = null, uriString) {
+        value = if (uriString == null) null else withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(uriString))?.use {
+                    BitmapFactory.decodeStream(it)
+                }
+            }.getOrNull()
+        }
+    }
     Box(
         modifier = Modifier
-            .size(66.dp)
+            .size(68.dp)
             .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(Color.White, tint, Color(0xFFF4F2F0)))),
+            .background(Brush.linearGradient(listOf(Color.White, tint, Color(0xFFF4F2F0))))
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            letter,
-            fontFamily = FontFamily.Cursive,
-            fontSize = 30.sp,
-            color = Color(0xFF777477)
-        )
+        if (bitmap.value != null) {
+            Image(
+                bitmap = bitmap.value!!.asImageBitmap(),
+                contentDescription = "Change avatar",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Text(fallback, fontFamily = FontFamily.Cursive, fontSize = 30.sp, color = Color(0xFF777477))
+        }
+        Box(
+            modifier = Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape)
+                .background(Color(0xCCFFFFFF)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("+", fontSize = 13.sp, color = Color(0xFF777477), lineHeight = 13.sp)
+        }
     }
 }
 
