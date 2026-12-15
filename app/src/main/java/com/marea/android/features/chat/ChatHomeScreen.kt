@@ -71,15 +71,15 @@ fun ChatHomeScreen() {
     if (selectedCharacter != null) {
         LocalConversationScreen(selectedCharacter!!, preferences) { selectedCharacter = null }
     } else {
-        Column(Modifier.fillMaxSize().background(Color(0xFFF7F7F5)).padding(horizontal = 22.dp, vertical = 14.dp)) {
+        Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 22.dp, vertical = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = ::openNewCharacter) { Text("+", color = Color(0xFF343430), fontSize = 24.sp) }
             }
             if (characters.isEmpty()) {
                 Column(Modifier.fillMaxSize().padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Surface(Modifier.size(58.dp), shape = CircleShape, color = Color(0xFFECEBE7)) {
+                    Surface(Modifier.size(58.dp), shape = CircleShape, color = Color(0xFF111111)) {
                         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                            Text("♡", fontSize = 26.sp, color = Color(0xFF77756F))
+                            Text("♡", fontSize = 26.sp, color = Color(0xFFFFFFFF))
                         }
                     }
                 }
@@ -90,7 +90,7 @@ fun ChatHomeScreen() {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                                 CharacterAvatar(character.name, 44)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                    Text(character.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF292925))
+                                    Text(character.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF111111))
                                     if (character.description.isNotBlank()) {
                                         Spacer(Modifier.size(3.dp))
                                         Text(character.description, fontSize = 11.sp, color = Color(0xFF85847F), maxLines = 2)
@@ -153,9 +153,9 @@ fun ChatHomeScreen() {
 
 @Composable
 private fun CharacterAvatar(name: String, diameter: Int) {
-    Surface(Modifier.size(diameter.dp), shape = RoundedCornerShape(12.dp), color = Color(0xFFE7E6E2)) {
+    Surface(Modifier.size(diameter.dp), shape = RoundedCornerShape(12.dp), color = Color(0xFF111111)) {
         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-            Text(name.take(1), fontFamily = FontFamily.Serif, fontSize = (diameter / 2.2f).sp, color = Color(0xFF55534E))
+            Text(name.take(1), fontFamily = FontFamily.Serif, fontSize = (diameter / 2.2f).sp, color = Color.White)
         }
     }
 }
@@ -168,15 +168,15 @@ private fun LocalConversationScreen(character: ChatCharacter, preferences: andro
     }
     var draft by remember(character.id) { mutableStateOf("") }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF1F1EF))) {
+    Column(Modifier.fillMaxSize().background(Color.White)) {
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFFF9F9F7)).padding(horizontal = 10.dp, vertical = 9.dp),
+            Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) { Text("‹", fontSize = 28.sp, color = Color(0xFF343430)) }
             CharacterAvatar(character.name, 38)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(character.name, fontFamily = FontFamily.Serif, fontSize = 18.sp, color = Color(0xFF292925))
+                Text(character.name, fontFamily = FontFamily.Serif, fontSize = 18.sp, color = Color(0xFF111111))
                 if (character.description.isNotBlank()) Text(character.description, fontSize = 10.sp, color = Color(0xFF96948E), maxLines = 1)
             }
         }
@@ -196,32 +196,32 @@ private fun LocalConversationScreen(character: ChatCharacter, preferences: andro
                     }
                     Surface(
                         shape = RoundedCornerShape( if (message.fromUser) 16.dp else 4.dp, 16.dp, 16.dp, 16.dp),
-                        color = if (message.fromUser) Color(0xFFE3E2DE) else Color.White,
+                        color = if (message.fromUser) Color(0xFF111111) else Color.White,
                         shadowElevation = 0.5.dp
                     ) {
-                        Text(message.text, Modifier.padding(horizontal = 14.dp, vertical = 11.dp), fontSize = 14.sp, color = Color(0xFF292925))
+                        Text(message.text, Modifier.padding(horizontal = 14.dp, vertical = 11.dp), fontSize = 14.sp, color = if (message.fromUser) Color.White else Color(0xFF111111))
                     }
                     if (message.fromUser) {
                         Spacer(Modifier.width(9.dp))
-                        Surface(Modifier.size(36.dp), shape = RoundedCornerShape(12.dp), color = Color(0xFFD8D7D2)) {
+                        Surface(Modifier.size(36.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                Text("我", fontSize = 13.sp, color = Color(0xFF55534E))
+                                Text("我", fontSize = 13.sp, color = Color.White)
                             }
                         }
                     }
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().background(Color(0xFFF9F9F7)).padding(horizontal = 12.dp, vertical = 9.dp)) {
+        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 12.dp, vertical = 9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(Modifier.weight(1f), shape = RoundedCornerShape(18.dp), color = Color(0xFFEDECE8)) {
+                Surface(Modifier.weight(1f), shape = RoundedCornerShape(18.dp), color = Color(0xFFF5F5F5)) {
                     BasicTextField(
                         value = draft,
                         onValueChange = { draft = it },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = Color(0xFF292925)),
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = Color(0xFF111111)),
                         decorationBox = { inner ->
-                            if (draft.isEmpty()) Text("输入消息", fontSize = 14.sp, color = Color(0xFF9A9892))
+                            if (draft.isEmpty()) Text("输入消息", fontSize = 14.sp, color = Color(0xFF777777))
                             inner()
                         },
                         maxLines = 4
@@ -239,7 +239,7 @@ private fun LocalConversationScreen(character: ChatCharacter, preferences: andro
                 ) { Text("发送", color = Color(0xFF343430), fontWeight = FontWeight.Medium) }
             }
             Row(Modifier.fillMaxWidth().padding(start = 5.dp, top = 7.dp)) {
-                Text("☻", fontSize = 21.sp, color = Color(0xFF77756F), modifier = Modifier.clickable { draft += "😊" })
+                Text("☻", fontSize = 21.sp, color = Color(0xFFFFFFFF), modifier = Modifier.clickable { draft += "😊" })
             }
         }
     }
