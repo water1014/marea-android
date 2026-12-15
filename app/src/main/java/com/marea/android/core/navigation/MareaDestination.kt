@@ -2,6 +2,7 @@ package com.marea.android.core.navigation
 
 enum class MareaDestination(val title: String, val subtitle: String) {
     CHAT("Chat", "Conversations and companions"),
+    CHAT_MANAGEMENT("Chat settings", "Conversation management"),
     MOMENTS("Moments", "Daily updates and shared moments"),
     DIARY("Diary", "Personal and shared journal"),
     CALENDAR("Calendar", "Dates, plans and reminders"),
