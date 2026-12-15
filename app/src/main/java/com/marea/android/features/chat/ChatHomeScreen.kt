@@ -163,6 +163,7 @@ private fun CharacterAvatar(name: String, diameter: Int) {
 
 @Composable
 private fun LocalConversationScreen(character: ChatCharacter, preferences: android.content.SharedPreferences, onBack: () -> Unit) {
+    val context = LocalContext.current
     val storageKey = "messages_${character.id}"
     val messages = remember(character.id) {
         mutableStateListOf<LocalMessage>().apply { addAll(readMessages(preferences.getString(storageKey, "[]") ?: "[]")) }
