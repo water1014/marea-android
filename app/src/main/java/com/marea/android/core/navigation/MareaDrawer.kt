@@ -97,8 +97,8 @@ private fun CompanionProfile(
             modifier = Modifier.fillMaxWidth(0.76f),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Sia", fontFamily = FontFamily.Cursive, fontSize = 17.sp, color = MareaColors.PrimaryText)
-            Text("Archer", fontFamily = FontFamily.Cursive, fontSize = 17.sp, color = MareaColors.PrimaryText)
+            Text("Your name", fontFamily = FontFamily.Cursive, fontSize = 15.sp, color = MareaColors.PrimaryText)
+            Text("Their name", fontFamily = FontFamily.Cursive, fontSize = 15.sp, color = MareaColors.PrimaryText)
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -108,7 +108,7 @@ private fun CompanionProfile(
         }
         Spacer(Modifier.height(5.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("218", fontFamily = FontFamily.Serif, fontSize = 29.sp, color = MareaColors.PrimaryText)
+            Text("—", fontFamily = FontFamily.Serif, fontSize = 29.sp, color = MareaColors.PrimaryText)
             Spacer(Modifier.width(7.dp))
             Text("DAYS", fontFamily = FontFamily.Serif, fontSize = 11.sp, letterSpacing = 1.4.sp, color = MareaColors.SecondaryText)
         }
@@ -145,13 +145,7 @@ private fun ProfileAvatar(uriString: String?, fallback: String, tint: Color, onC
         } else {
             Text(fallback, fontFamily = FontFamily.Cursive, fontSize = 30.sp, color = Color(0xFF777477))
         }
-        Box(
-            modifier = Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape)
-                .background(Color(0xCCFFFFFF)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("+", fontSize = 13.sp, color = Color(0xFF777477), lineHeight = 13.sp)
-        }
+
     }
 }
 
