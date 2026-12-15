@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,42 +38,30 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-private data class ChatCharacter(
-    val id: String,
-    val name: String,
-    val description: String
-)
+private data class ChatCharacter(val id: String, val name: String, val description: String)
+private data class LocalMessage(val id: String, val text: String, val fromUser: Boolean)
 
 @Composable
 fun ChatHomeScreen() {
     val context = LocalContext.current
-    val preferences = remember {
-        context.getSharedPreferences("marea_chat_local", Context.MODE_PRIVATE)
-    }
+    val preferences = remember { context.getSharedPreferences("marea_chat_local", Context.MODE_PRIVATE) }
     val characters = remember {
         mutableStateListOf<ChatCharacter>().apply {
             addAll(readCharacters(preferences.getString("characters", "[]") ?: "[]"))
         }
     }
+    var selectedCharacter by remember { mutableStateOf<ChatCharacter?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var nameDraft by remember { mutableStateOf("") }
     var descriptionDraft by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<ChatCharacter?>(null) }
 
-    fun persist() {
+    fun persistCharacters() {
         val array = JSONArray()
-        characters.forEach { character ->
-            array.put(
-                JSONObject()
-                    .put("id", character.id)
-                    .put("name", character.name)
-                    .put("description", character.description)
-            )
-        }
+        characters.forEach { array.put(JSONObject().put("id", it.id).put("name", it.name).put("description", it.description)) }
         preferences.edit().putString("characters", array.toString()).apply()
     }
-
     fun openNewCharacter() {
         editingId = null
         nameDraft = ""
@@ -79,80 +69,53 @@ fun ChatHomeScreen() {
         showEditor = true
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFFF7F7F5)).padding(horizontal = 22.dp, vertical = 18.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.End
-        ) {
-            TextButton(onClick = ::openNewCharacter) {
-                Text("+", color = Color(0xFF343430), fontSize = 24.sp)
+    if (selectedCharacter != null) {
+        LocalConversationScreen(selectedCharacter!!, preferences) { selectedCharacter = null }
+    } else {
+        Column(Modifier.fillMaxSize().background(Color(0xFFF7F7F5)).padding(horizontal = 22.dp, vertical = 14.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = ::openNewCharacter) { Text("+", color = Color(0xFF343430), fontSize = 24.sp) }
             }
-        }
-        if (characters.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(bottom = 48.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Surface(
-                    modifier = Modifier.size(58.dp),
-                    shape = CircleShape,
-                    color = Color(0xFFECEBE7)
+            if (characters.isEmpty()) {
+                Column(
+                    Modifier.fillMaxSize().padding(bottom = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text("♡", fontSize = 26.sp, color = Color(0xFF77756F))
+                    Surface(Modifier.size(58.dp), shape = CircleShape, color = Color(0xFFECEBE7)) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Text("♡", fontSize = 26.sp, color = Color(0xFF77756F))
+                        }
                     }
                 }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(characters, key = { it.id }) { character ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically
+            } else {
+                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(characters, key = { it.id }) { character ->
+                        Surface(
+                            Modifier.fillMaxWidth().clickable { selectedCharacter = character },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White
                         ) {
-                            Surface(
-                                modifier = Modifier.size(44.dp),
-                                shape = CircleShape,
-                                color = Color(0xFFECEBE7)
-                            ) {
-                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        character.name.take(1),
-                                        fontFamily = FontFamily.Serif,
-                                        fontSize = 19.sp,
-                                        color = Color(0xFF55534E)
-                                    )
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(Modifier.size(44.dp), shape = CircleShape, color = Color(0xFFECEBE7)) {
+                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                        Text(character.name.take(1), fontFamily = FontFamily.Serif, fontSize = 19.sp, color = Color(0xFF55534E))
+                                    }
                                 }
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f).padding(start = 12.dp)
-                            ) {
-                                Text(character.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF292925))
-                                if (character.description.isNotBlank()) {
-                                    Spacer(Modifier.size(3.dp))
-                                    Text(character.description, fontSize = 11.sp, color = Color(0xFF85847F), maxLines = 2)
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text(character.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF292925))
+                                    if (character.description.isNotBlank()) {
+                                        Spacer(Modifier.size(3.dp))
+                                        Text(character.description, fontSize = 11.sp, color = Color(0xFF85847F), maxLines = 2)
+                                    }
                                 }
-                            }
-                            TextButton(onClick = {
-                                editingId = character.id
-                                nameDraft = character.name
-                                descriptionDraft = character.description
-                                showEditor = true
-                            }) { Text("编辑", color = Color(0xFF5F5D57), fontSize = 12.sp) }
-                            TextButton(onClick = { pendingDelete = character }) {
-                                Text("删除", color = Color(0xFF8A7772), fontSize = 12.sp)
+                                TextButton(onClick = {
+                                    editingId = character.id
+                                    nameDraft = character.name
+                                    descriptionDraft = character.description
+                                    showEditor = true
+                                }) { Text("编辑", color = Color(0xFF5F5D57), fontSize = 12.sp) }
+                                TextButton(onClick = { pendingDelete = character }) { Text("删除", color = Color(0xFF8A7772), fontSize = 12.sp) }
                             }
                         }
                     }
@@ -167,44 +130,23 @@ fun ChatHomeScreen() {
             title = { Text(if (editingId == null) "添加角色" else "编辑角色", fontFamily = FontFamily.Serif) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = nameDraft,
-                        onValueChange = { nameDraft = it },
-                        label = { Text("角色名称") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = descriptionDraft,
-                        onValueChange = { descriptionDraft = it },
-                        label = { Text("简介 / 备注") },
-                        minLines = 2,
-                        maxLines = 4
-                    )
+                    OutlinedTextField(nameDraft, { nameDraft = it }, label = { Text("角色名称") }, singleLine = true)
+                    OutlinedTextField(descriptionDraft, { descriptionDraft = it }, label = { Text("简介 / 备注") }, minLines = 2, maxLines = 4)
                 }
             },
             confirmButton = {
-                TextButton(
-                    enabled = nameDraft.isNotBlank(),
-                    onClick = {
-                        val id = editingId
-                        val updated = ChatCharacter(
-                            id = id ?: UUID.randomUUID().toString(),
-                            name = nameDraft.trim(),
-                            description = descriptionDraft.trim()
-                        )
-                        val index = characters.indexOfFirst { it.id == id }
-                        if (index >= 0) characters[index] = updated else characters.add(updated)
-                        persist()
-                        showEditor = false
-                    }
-                ) { Text("保存") }
+                TextButton(enabled = nameDraft.isNotBlank(), onClick = {
+                    val id = editingId
+                    val updated = ChatCharacter(id ?: UUID.randomUUID().toString(), nameDraft.trim(), descriptionDraft.trim())
+                    val index = characters.indexOfFirst { it.id == id }
+                    if (index >= 0) characters[index] = updated else characters.add(updated)
+                    persistCharacters()
+                    showEditor = false
+                }) { Text("保存") }
             },
-            dismissButton = {
-                TextButton(onClick = { showEditor = false }) { Text("取消") }
-            }
+            dismissButton = { TextButton(onClick = { showEditor = false }) { Text("取消") } }
         )
     }
-
     pendingDelete?.let { character ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -213,34 +155,76 @@ fun ChatHomeScreen() {
             confirmButton = {
                 TextButton(onClick = {
                     characters.removeAll { it.id == character.id }
-                    persist()
+                    persistCharacters()
                     pendingDelete = null
                 }) { Text("删除") }
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
-            }
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } }
         )
     }
 }
 
-private fun readCharacters(raw: String): List<ChatCharacter> {
-    return runCatching {
-        val array = JSONArray(raw)
-        buildList {
-            for (index in 0 until array.length()) {
-                val item = array.getJSONObject(index)
-                val name = item.optString("name").trim()
-                if (name.isNotEmpty()) {
-                    add(
-                        ChatCharacter(
-                            id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
-                            name = name,
-                            description = item.optString("description")
-                        )
-                    )
+@Composable
+private fun LocalConversationScreen(
+    character: ChatCharacter,
+    preferences: android.content.SharedPreferences,
+    onBack: () -> Unit
+) {
+    val storageKey = "messages_${character.id}"
+    val messages = remember(character.id) {
+        mutableStateListOf<LocalMessage>().apply {
+            addAll(readMessages(preferences.getString(storageKey, "[]") ?: "[]"))
+        }
+    }
+    var draft by remember(character.id) { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().background(Color(0xFFF7F7F5))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("‹", fontSize = 27.sp, color = Color(0xFF343430)) }
+            Text(character.name, fontFamily = FontFamily.Serif, fontSize = 20.sp, color = Color(0xFF292925))
+        }
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            items(messages, key = { it.id }) { message ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = if (message.fromUser) Color(0xFFE6E5E1) else Color.White) {
+                        Text(message.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), fontSize = 14.sp, color = Color(0xFF292925))
+                    }
                 }
             }
         }
-    }.getOrDefault(emptyList())
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("输入消息…") }, maxLines = 4)
+            TextButton(enabled = draft.isNotBlank(), onClick = {
+                messages.add(LocalMessage(UUID.randomUUID().toString(), draft.trim(), true))
+                val array = JSONArray()
+                messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser)) }
+                preferences.edit().putString(storageKey, array.toString()).apply()
+                draft = ""
+            }) { Text("发送", color = Color(0xFF343430)) }
+        }
+    }
 }
+
+private fun readCharacters(raw: String): List<ChatCharacter> = runCatching {
+    val array = JSONArray(raw)
+    buildList {
+        for (index in 0 until array.length()) {
+            val item = array.getJSONObject(index)
+            val name = item.optString("name").trim()
+            if (name.isNotEmpty()) add(ChatCharacter(item.optString("id").ifBlank { UUID.randomUUID().toString() }, name, item.optString("description")))
+        }
+    }
+}.getOrDefault(emptyList())
+
+private fun readMessages(raw: String): List<LocalMessage> = runCatching {
+    val array = JSONArray(raw)
+    buildList {
+        for (index in 0 until array.length()) {
+            val item = array.getJSONObject(index)
+            val body = item.optString("text")
+            if (body.isNotBlank()) add(LocalMessage(item.optString("id").ifBlank { UUID.randomUUID().toString() }, body, item.optBoolean("fromUser")))
+        }
+    }
+}.getOrDefault(emptyList())
