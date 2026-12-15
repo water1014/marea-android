@@ -162,7 +162,6 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(48.dp))
         }
-        Spacer(Modifier.height(10.dp))
         Text("服务商", color = Muted, fontSize = 12.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -296,6 +295,43 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
             ) { Text(if (busy == "test") "测试中…" else "测试连接", color = Ink) }
             Spacer(Modifier.width(10.dp))
             Text(status, color = Muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(14.dp))
+        Text("生成参数", color = Muted, fontSize = 11.sp, letterSpacing = 1.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(
+                config.temperature.toString(),
+                { config = config.copy(temperature = it.toFloatOrNull() ?: config.temperature); saved = false },
+                Modifier.weight(1f),
+                label = { Text("温度") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                if (config.maxTokens == 0) "" else config.maxTokens.toString(),
+                { config = config.copy(maxTokens = it.toIntOrNull() ?: 0); saved = false },
+                Modifier.weight(1f),
+                label = { Text("max_tokens") },
+                singleLine = true
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(
+                config.contextLimit.toString(),
+                { config = config.copy(contextLimit = it.toIntOrNull() ?: config.contextLimit); saved = false },
+                Modifier.weight(1f),
+                label = { Text("上下文条数") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                config.timeoutSec.toString(),
+                { config = config.copy(timeoutSec = it.toIntOrNull() ?: config.timeoutSec); saved = false },
+                Modifier.weight(1f),
+                label = { Text("超时（秒）") },
+                singleLine = true
+            )
         }
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
