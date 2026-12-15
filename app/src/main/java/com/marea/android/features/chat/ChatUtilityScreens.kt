@@ -269,7 +269,7 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
             { config = config.copy(headersJson = it); saved = false },
             Modifier.fillMaxWidth(),
             label = { Text("自定义请求头（JSON，可留空）") },
-            placeholder = { Text("{"X-Title":"XIAOWO"}") },
+            placeholder = { Text("可留空，例 X-Title: XIAOWO") },
             minLines = 2,
             maxLines = 4
         )
