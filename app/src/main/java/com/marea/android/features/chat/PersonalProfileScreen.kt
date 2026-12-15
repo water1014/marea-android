@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import com.marea.android.core.preview.MareaLivePreview
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +38,7 @@ fun PersonalProfileScreen(
     var editedPartner by remember(partnerName) { mutableStateOf(partnerName) }
     var editedAnniversary by remember(anniversary) { mutableStateOf(anniversary) }
     val context = LocalContext.current
+    val design = MareaLivePreview.tokens
     val avatar = produceState<android.graphics.Bitmap?>(null, avatarUri) {
         value = if (avatarUri.isNullOrBlank()) null else withContext(Dispatchers.IO) {
             runCatching {
@@ -45,41 +47,41 @@ fun PersonalProfileScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 24.dp)) {
+    Column(Modifier.fillMaxSize().background(design.background).padding(horizontal = design.horizontalPadding.dp)) {
         Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                Text("‹  返回", color = Color(0xFF1A1A1A), fontSize = 15.sp)
+                Text("‹  返回", color = design.ink, fontSize = 15.sp)
             }
             Spacer(Modifier.weight(1f))
-            Text("个人资料", color = Color(0xFF1A1A1A), fontFamily = FontFamily.Serif, fontSize = 18.sp)
+            Text("个人资料", color = design.ink, fontFamily = FontFamily.Serif, fontSize = 18.sp)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { onSave(editedName, editedPartner, editedAnniversary) }, contentPadding = PaddingValues(0.dp)) {
-                Text("保存", color = Color(0xFF1A1A1A), fontSize = 15.sp)
+                Text("保存", color = design.ink, fontSize = 15.sp)
             }
         }
-        Spacer(Modifier.height(34.dp))
+        Spacer(Modifier.height(design.profilePageTopGap.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.size(112.dp).clip(CircleShape).background(Color(0xFFF0F0F0)).clickable(onClick = onChooseAvatar),
+                Modifier.size(design.profilePageAvatarSize.dp).clip(CircleShape).background(design.line).clickable(onClick = onChooseAvatar),
                 contentAlignment = Alignment.Center
             ) {
                 if (avatar.value != null) {
                     Image(avatar.value!!.asImageBitmap(), contentDescription = "个人头像", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else {
-                    Text(editedName.trim().firstOrNull()?.uppercase() ?: "M", color = Color(0xFF777777), fontFamily = FontFamily.Serif, fontSize = 42.sp)
+                    Text(editedName.trim().firstOrNull()?.uppercase() ?: "M", color = design.muted, fontFamily = FontFamily.Serif, fontSize = (design.profilePageAvatarSize * 0.375f).sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
-            TextButton(onClick = onChooseAvatar) { Text("更换头像", color = Color(0xFF777777), fontSize = 14.sp) }
+            TextButton(onClick = onChooseAvatar) { Text("更换头像", color = design.muted, fontSize = 14.sp) }
         }
         Spacer(Modifier.height(30.dp))
-        HorizontalDivider(color = Color(0xFFE8E8E8))
+        HorizontalDivider(color = design.line)
         OutlinedTextField(
             value = editedName, onValueChange = { editedName = it },
             modifier = Modifier.fillMaxWidth(), label = { Text("我的昵称") },
             singleLine = true, colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color(0xFF999999), unfocusedBorderColor = Color(0xFFE5E5E5),
-                focusedLabelColor = Color(0xFF777777), cursorColor = Color(0xFF333333)
+                focusedBorderColor = design.muted, unfocusedBorderColor = design.line,
+                focusedLabelColor = design.muted, cursorColor = design.ink
             )
         )
         Spacer(Modifier.height(14.dp))
