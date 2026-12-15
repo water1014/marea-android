@@ -3,6 +3,7 @@ package com.marea.android.features.chat
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -167,6 +168,7 @@ private fun LocalConversationScreen(character: ChatCharacter, preferences: andro
         mutableStateListOf<LocalMessage>().apply { addAll(readMessages(preferences.getString(storageKey, "[]") ?: "[]")) }
     }
     var draft by remember(character.id) { mutableStateOf("") }
+    var selectedMessage by remember { mutableStateOf<LocalMessage?>(null) }
 
     Column(Modifier.fillMaxSize().background(Color.White)) {
         Row(
@@ -195,6 +197,7 @@ private fun LocalConversationScreen(character: ChatCharacter, preferences: andro
                         Spacer(Modifier.width(9.dp))
                     }
                     Surface(
+                        modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { selectedMessage = message }),
                         shape = RoundedCornerShape( if (message.fromUser) 16.dp else 4.dp, 16.dp, 16.dp, 16.dp),
                         color = if (message.fromUser) Color(0xFF111111) else Color.White,
                         shadowElevation = 0.5.dp
@@ -242,6 +245,32 @@ private fun LocalConversationScreen(character: ChatCharacter, preferences: andro
                 Text("☻", fontSize = 21.sp, color = Color(0xFF111111), modifier = Modifier.clickable { draft += "😊" })
             }
         }
+    }
+    selectedMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { selectedMessage = null },
+            title = { Text("消息操作", color = Color(0xFF111111), fontFamily = FontFamily.Serif) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    manager.setPrimaryClip(android.content.ClipData.newPlainText("message", message.text))
+                    selectedMessage = null
+                }) { Text("复制", color = Color(0xFF111111)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        messages.removeAll { it.id == message.id }
+                        val saved = JSONArray()
+                        messages.forEach { saved.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser)) }
+                        preferences.edit().putString(storageKey, saved.toString()).apply()
+                        selectedMessage = null
+                    }) { Text("删除", color = Color(0xFF111111)) }
+                    TextButton(onClick = { selectedMessage = null }) { Text("取消", color = Color(0xFF777777)) }
+                }
+            },
+            containerColor = Color.White
+        )
     }
 }
 
