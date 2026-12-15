@@ -39,7 +39,7 @@ fun MareaDrawer(
                 fontSize = 9.sp,
                 letterSpacing = 1.8.sp,
                 color = MareaColors.SecondaryText,
-                fontFamily = FontFamily.SansSerif,
+                fontFamily = FontFamily.Cursive,
                 fontWeight = FontWeight.Medium
             )
             Spacer(Modifier.height(22.dp))
@@ -98,7 +98,7 @@ private fun CompanionProfile() {
                 fontSize = 9.sp,
                 letterSpacing = 1.5.sp,
                 color = MareaColors.SecondaryText,
-                fontFamily = FontFamily.SansSerif,
+                fontFamily = FontFamily.Cursive,
                 fontWeight = FontWeight.Medium
             )
             Spacer(Modifier.height(3.dp))
@@ -114,7 +114,7 @@ private fun CompanionProfile() {
                 fontSize = 8.sp,
                 letterSpacing = 0.8.sp,
                 color = MareaColors.Accent,
-                fontFamily = FontFamily.SansSerif
+                fontFamily = FontFamily.Cursive
             )
         }
     }
@@ -134,9 +134,9 @@ private fun DrawerItem(
             Text(
                 destination.title,
                 modifier = Modifier.weight(1f),
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 15.sp,
-                letterSpacing = 0.2.sp,
+                fontFamily = FontFamily.Cursive,
+                fontSize = 18.sp,
+                letterSpacing = 0.35.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = MareaColors.PrimaryText
             )
