@@ -12,9 +12,7 @@ class MareaNavigationState {
         get() = backStack.size > 1
 
     fun navigateTo(destination: MareaDestination) {
-        if (currentDestination != destination) {
-            backStack.add(destination)
-        }
+        if (currentDestination != destination) backStack.add(destination)
     }
 
     fun goBack(): Boolean {
