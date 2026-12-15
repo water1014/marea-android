@@ -201,7 +201,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription="返回", tint=Color(0xFF1A1A1A))
             }
             Spacer(Modifier.width(8.dp))
-            MareaSquareAvatar(companionAvatar, companionName)
+            MareaSquareAvatar(companionAvatar, companionName, MareaChatStyleStore.style.meta)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement=Arrangement.Center) {
                 Text(companionName, color=Color(0xFF1A1A1A), fontSize=16.sp, fontWeight=FontWeight.SemiBold, fontFamily=FontFamily.Serif)
@@ -251,7 +251,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     }
                     if(isSending) item {
                         Row(verticalAlignment=Alignment.CenterVertically) {
-                            MareaSquareAvatar(companionAvatar, companionName)
+                            MareaSquareAvatar(companionAvatar, companionName, MareaChatStyleStore.style.meta)
                             Spacer(Modifier.width(10.dp))
                             CircularProgressIndicator(Modifier.size(17.dp),color=Color(0xFF555555),strokeWidth=2.dp)
                         }
