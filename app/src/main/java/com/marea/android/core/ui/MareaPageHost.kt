@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,12 +15,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.core.navigation.MareaDestination
 import com.marea.android.design.tokens.MareaColors
+import com.marea.android.features.chat.ChatHomeScreen
 
 @Composable
 fun MareaPageHost(destination: MareaDestination) {
     val stateHolder = rememberSaveableStateHolder()
     stateHolder.SaveableStateProvider(destination.name) {
-        PageShell(destination)
+        when (destination) {
+            MareaDestination.CHAT -> ChatHomeScreen()
+            else -> PageShell(destination)
+        }
     }
 }
 
