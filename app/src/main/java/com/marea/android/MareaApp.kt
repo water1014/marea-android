@@ -112,7 +112,7 @@ fun MareaApp() {
             Scaffold(
                 containerColor = MareaColors.Background,
                 topBar = {
-                    if (navigation.currentDestination != MareaDestination.CHAT) {
+                    if (navigation.currentDestination !in setOf(MareaDestination.CHAT, MareaDestination.CHAT_MANAGEMENT, MareaDestination.CHAT_MODEL_SETTINGS)) {
                         CenterAlignedTopAppBar(
                             title = {
                                 Text(
@@ -137,7 +137,11 @@ fun MareaApp() {
                 }
             ) { padding ->
                 Box(Modifier.padding(padding)) {
-                    MareaPageHost(navigation.currentDestination) { if (navigation.canGoBack) navigation.goBack() else scope.launch { drawerState.open() } }
+                    MareaPageHost(
+                        navigation.currentDestination,
+                        onChatBack = { if (navigation.canGoBack) navigation.goBack() else scope.launch { drawerState.open() } },
+                        onNavigate = { navigation.navigateTo(it) }
+                    )
                 }
             }
         }
