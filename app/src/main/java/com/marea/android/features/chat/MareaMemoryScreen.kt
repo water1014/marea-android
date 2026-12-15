@@ -36,38 +36,16 @@ import androidx.compose.ui.unit.sp
 import com.marea.android.design.theme.MareaSerif
 import kotlin.math.abs
 
-private val MemCream = Color(0xFFF6F4EE)
+private val MemCream = Color(0xFFFFFFFF)
 private val MemInk = Color(0xFF2A2926)
-private val MemMuted = Color(0xFF9A968C)
-private val MemLine = Color(0xFFE4E0D6)
+private val MemMuted = Color(0xFF9C9A96)
+private val MemLine = Color(0xFFE8E8E6)
 
 @Composable
 fun MareaMemoryScreen(onBack: () -> Unit = {}) {
     val pager = rememberPagerState(pageCount = { 3 })
 
     Column(Modifier.fillMaxSize().background(MemCream)) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, end = 18.dp, top = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "\u2039",
-                Modifier.clickable(onClick = onBack).padding(horizontal = 6.dp, vertical = 4.dp),
-                fontSize = 26.sp,
-                color = MemInk
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                "Memories",
-                fontSize = 25.sp,
-                fontFamily = MareaSerif,
-                fontStyle = FontStyle.Italic,
-                color = MemInk
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-
         HorizontalPager(
             state = pager,
             modifier = Modifier.fillMaxWidth().height(210.dp),
@@ -84,9 +62,9 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                 },
                 shape = RoundedCornerShape(22.dp),
                 color = when (index) {
-                    0 -> Color(0xFFE9E3D6)
-                    1 -> Color(0xFFE2E5E2)
-                    else -> Color(0xFFE6DFE0)
+                    0 -> Color(0xFFF2F2F0)
+                    1 -> Color(0xFFEAEAE8)
+                    else -> Color(0xFFF4F4F2)
                 }
             ) {
                 Box(contentAlignment = Alignment.Center) {
