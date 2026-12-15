@@ -140,7 +140,13 @@ fun MareaApp() {
                     MareaPageHost(
                         navigation.currentDestination,
                         onChatBack = { if (navigation.canGoBack) navigation.goBack() else scope.launch { drawerState.open() } },
-                        onNavigate = { navigation.navigateTo(it) }
+                        onNavigate = { navigation.navigateTo(it) },
+                        onOpenProfileEditor = {
+                            draftLeft = leftName
+                            draftRight = rightName
+                            draftAnniversary = anniversary
+                            showProfileEditor = true
+                        }
                     )
                 }
             }
