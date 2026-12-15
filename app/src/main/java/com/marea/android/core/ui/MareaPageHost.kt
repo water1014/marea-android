@@ -10,6 +10,7 @@ import com.marea.android.features.chat.ChatHomeScreen
 import com.marea.android.features.chat.ChatManagementScreen
 import com.marea.android.features.chat.ChatModelSettingsScreen
 import com.marea.android.features.chat.SettingsHomeScreen
+import com.marea.android.features.chat.SettingsSectionScreen
 
 @Composable
 fun MareaPageHost(destination: MareaDestination, onChatBack: () -> Unit = {}, onNavigate: (MareaDestination) -> Unit = {}, onOpenProfileEditor: () -> Unit = {}) {
@@ -18,8 +19,16 @@ fun MareaPageHost(destination: MareaDestination, onChatBack: () -> Unit = {}, on
         when (destination) {
             MareaDestination.CHAT -> ChatHomeScreen(onBack = onChatBack, onOpenChatManagement = { onNavigate(MareaDestination.CHAT_MANAGEMENT) }, onOpenSettings = { onNavigate(MareaDestination.SETTINGS) })
             MareaDestination.CHAT_MANAGEMENT -> ChatManagementScreen(onBack = onChatBack)
-            MareaDestination.SETTINGS -> SettingsHomeScreen(onOpenChatModel = { onNavigate(MareaDestination.CHAT_MODEL_SETTINGS) }, onOpenProfileEditor = onOpenProfileEditor)
+            MareaDestination.SETTINGS -> SettingsHomeScreen(onNavigate = onNavigate, onOpenProfileEditor = onOpenProfileEditor)
             MareaDestination.CHAT_MODEL_SETTINGS -> ChatModelSettingsScreen(onBack = onChatBack)
+            MareaDestination.SETTINGS_APPEARANCE,
+            MareaDestination.SETTINGS_CHAT,
+            MareaDestination.SETTINGS_MEMORY,
+            MareaDestination.SETTINGS_CONNECTIONS,
+            MareaDestination.SETTINGS_NOTIFICATIONS,
+            MareaDestination.SETTINGS_PRIVACY,
+            MareaDestination.SETTINGS_STORAGE,
+            MareaDestination.SETTINGS_ABOUT -> SettingsSectionScreen(destination, onBack = onChatBack, onNavigate = onNavigate)
             else -> Box(Modifier.fillMaxSize())
         }
     }
