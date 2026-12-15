@@ -89,8 +89,8 @@ private fun CompanionProfile(
             horizontalArrangement = Arrangement.spacedBy((-10).dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ProfileAvatar(leftAvatarUri, "S", Color(0xFFE7E2DF), onLeftAvatarClick)
-            ProfileAvatar(rightAvatarUri, "A", Color(0xFFD8DDE0), onRightAvatarClick)
+            ProfileAvatar(leftAvatarUri, Color(0xFFE7E2DF), onLeftAvatarClick)
+            ProfileAvatar(rightAvatarUri, Color(0xFFD8DDE0), onRightAvatarClick)
         }
         Spacer(Modifier.height(8.dp))
         Row(
@@ -116,7 +116,7 @@ private fun CompanionProfile(
 }
 
 @Composable
-private fun ProfileAvatar(uriString: String?, fallback: String, tint: Color, onClick: () -> Unit) {
+private fun ProfileAvatar(uriString: String?, tint: Color, onClick: () -> Unit) {
     val context = LocalContext.current
     val bitmap = produceState<android.graphics.Bitmap?>(initialValue = null, uriString) {
         value = if (uriString == null) null else withContext(Dispatchers.IO) {
@@ -142,10 +142,7 @@ private fun ProfileAvatar(uriString: String?, fallback: String, tint: Color, onC
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
-        } else {
-            Text(fallback, fontFamily = FontFamily.Cursive, fontSize = 30.sp, color = Color(0xFF777477))
         }
-
     }
 }
 
