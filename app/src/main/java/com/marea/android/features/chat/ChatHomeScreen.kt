@@ -1,7 +1,9 @@
 package com.marea.android.features.chat
 
 import android.content.Context
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +19,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +35,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import android.graphics.BitmapFactory
+import android.net.Uri
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
@@ -37,9 +44,14 @@ import java.util.UUID
 private data class ChatMessage(val id: String, val text: String, val fromUser: Boolean)
 
 @Composable
-fun ChatHomeScreen() {
+fun ChatHomeScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
+    val profile = remember { context.getSharedPreferences("marea_profile", Context.MODE_PRIVATE) }
+    val companionName = profile.getString("right_name", "宋祁") ?: "宋祁"
+    val companionAvatar = profile.getString("right_avatar", null)
+    val userAvatar = profile.getString("left_avatar", null)
+    var showMoreActions by remember { mutableStateOf(false) }
     val messages = remember {
         mutableStateListOf<ChatMessage>().apply {
             addAll(readChatMessages(preferences.getString("messages", "[]") ?: "[]"))
@@ -133,89 +145,52 @@ fun ChatHomeScreen() {
     }
 
     Column(Modifier.fillMaxSize().background(Color.White).imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(end = 8.dp, top = 2.dp), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { showModelSettings = true }) {
-                Text("⚙", color = Color(0xFF333333), fontSize = 18.sp)
+        Row(Modifier.fillMaxWidth().height(76.dp).background(Color.White).padding(horizontal=13.dp), verticalAlignment=Alignment.CenterVertically) {
+            Text("‹", Modifier.clickable { onBack() }.padding(horizontal=7.dp), color=Color(0xFF171717), fontSize=38.sp)
+            Spacer(Modifier.width(10.dp))
+            ProfileAvatar(companionAvatar, companionName, Modifier.size(48.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(companionName, color=Color(0xFF171717), fontSize=17.sp, fontWeight=FontWeight.SemiBold, fontFamily=FontFamily.Serif)
+                Text("今天也在等你回我一个字。", color=Color(0xFF999999), fontSize=11.sp, maxLines=1)
+            }
+            Text("☎", Modifier.clickable { }.padding(horizontal=7.dp), color=Color(0xFF171717), fontSize=22.sp)
+            Text("▣", Modifier.clickable { }.padding(horizontal=7.dp), color=Color(0xFF171717), fontSize=21.sp)
+            Text("···", Modifier.clickable { showMoreActions=true }.padding(start=7.dp), color=Color(0xFF171717), fontSize=23.sp)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawRect(Brush.verticalGradient(listOf(Color(0xFFF7F7F7),Color(0xFFE9E9E9),Color(0xFFF8F8F8))))
+                drawCircle(Color.White.copy(alpha=.48f),size.minDimension*.43f,androidx.compose.ui.geometry.Offset(size.width*.12f,size.height*.28f))
+                drawCircle(Color(0xFFD8D8D8).copy(alpha=.16f),size.minDimension*.36f,androidx.compose.ui.geometry.Offset(size.width*.88f,size.height*.62f))
+                drawCircle(Color.White.copy(alpha=.34f),size.minDimension*.25f,androidx.compose.ui.geometry.Offset(size.width*.58f,size.height*.86f))
+            }
+            LazyColumn(Modifier.fillMaxSize().padding(horizontal=13.dp,vertical=13.dp),state=listState,verticalArrangement=Arrangement.spacedBy(17.dp)) {
+                items(messages,key={it.id}) { message ->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=if(message.fromUser) Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.Bottom) {
+                        if(!message.fromUser) { ProfileAvatar(companionAvatar,companionName,Modifier.size(43.dp)); Spacer(Modifier.width(9.dp)) }
+                        Surface(Modifier.widthIn(max=285.dp).combinedClickable(onClick={},onLongClick={selectedMessage=message}),shape=RoundedCornerShape(22.dp),color=if(message.fromUser) Color(0xFFF0F0F0) else Color.White,shadowElevation=.2.dp) {
+                            Text(message.text,Modifier.padding(horizontal=17.dp,vertical=12.dp),fontSize=16.sp,color=Color(0xFF171717),fontFamily=FontFamily.Serif,lineHeight=24.sp)
+                        }
+                        if(message.fromUser) { Spacer(Modifier.width(9.dp)); ProfileAvatar(userAvatar,"我",Modifier.size(43.dp)) }
+                    }
+                }
+                if(isSending) item { Row(verticalAlignment=Alignment.CenterVertically) { ProfileAvatar(companionAvatar,companionName,Modifier.size(43.dp)); Spacer(Modifier.width(10.dp)); CircularProgressIndicator(Modifier.size(17.dp),color=Color(0xFF555555),strokeWidth=2.dp) } }
             }
         }
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 13.dp, vertical = 8.dp),
-            state = listState,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            items(messages, key = { it.id }) { message ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    if (!message.fromUser) {
-                        MessageAvatar("AI", true)
-                        Spacer(Modifier.width(9.dp))
-                    }
-                    Surface(
-                        modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { selectedMessage = message }),
-                        shape = RoundedCornerShape(
-                            topStart = 16.dp, topEnd = 16.dp,
-                            bottomEnd = if (message.fromUser) 4.dp else 16.dp,
-                            bottomStart = if (message.fromUser) 16.dp else 4.dp
-                        ),
-                        color = if (message.fromUser) Color(0xFF111111) else Color(0xFFF3F3F3),
-                        shadowElevation = 0.3.dp
-                    ) {
-                        Text(
-                            message.text,
-                            Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                            fontSize = 14.sp,
-                            color = if (message.fromUser) Color.White else Color(0xFF111111),
-                            fontFamily = FontFamily.Serif
-                        )
-                    }
-                    if (message.fromUser) {
-                        Spacer(Modifier.width(9.dp))
-                        MessageAvatar("我", false)
-                    }
-                }
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(start=15.dp,end=15.dp,top=9.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("+",Modifier.clickable { showMoreActions=true }.padding(horizontal=4.dp),color=Color(0xFF171717),fontSize=35.sp)
+            Spacer(Modifier.width(13.dp))
+            Surface(Modifier.weight(1f).heightIn(min=54.dp),shape=RoundedCornerShape(18.dp),color=Color(0xFFF4F5F7)) {
+                BasicTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=16.dp),textStyle=androidx.compose.ui.text.TextStyle(fontSize=15.sp,color=Color(0xFF171717),fontFamily=FontFamily.Serif),maxLines=5)
             }
-            if (isSending) {
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        MessageAvatar("AI", true)
-                        Spacer(Modifier.width(10.dp))
-                        CircularProgressIndicator(Modifier.size(17.dp), color = Color(0xFF333333), strokeWidth = 2.dp)
-                    }
-                }
-            }
-        }
-        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 12.dp, vertical = 9.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("+", Modifier.size(38.dp), color = Color(0xFF222222), fontSize = 25.sp)
-                Spacer(Modifier.width(7.dp))
-                Surface(Modifier.weight(1f), shape = RoundedCornerShape(19.dp), color = Color(0xFFF3F3F3)) {
-                    BasicTextField(
-                        value = draft,
-                        onValueChange = { draft = it },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = Color(0xFF111111), fontFamily = FontFamily.Serif),
-                        decorationBox = { inner ->
-                            if (draft.isEmpty()) Text("输入消息…", fontSize = 14.sp, color = Color(0xFF888888))
-                            inner()
-                        },
-                        maxLines = 5
-                    )
-                }
-                Spacer(Modifier.width(5.dp))
-                TextButton(enabled = draft.isNotBlank() && !isSending, onClick = { sendMessage() }) {
-                    Text(if (isSending) "…" else "发送", color = Color(0xFF111111), fontWeight = FontWeight.Medium)
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("☻", fontSize = 21.sp, color = Color(0xFF222222), modifier = Modifier.combinedClickable(
-                    onClick = { draft += "😊" }, onLongClick = { draft += "❤️" }
-                ))
-            }
+            Spacer(Modifier.width(13.dp))
+            Text("☺",Modifier.clickable { draft+="😊" }.padding(horizontal=3.dp),color=Color(0xFF171717),fontSize=30.sp)
+            Spacer(Modifier.width(10.dp))
+            Text(if(isSending) "…" else "▥",Modifier.clickable { if(!isSending && draft.isNotBlank()) sendMessage() }.padding(horizontal=3.dp),color=Color(0xFF171717),fontSize=28.sp)
         }
     }
+    if(showMoreActions) AlertDialog(onDismissRequest={showMoreActions=false},title={Text("聊天设置",color=Color(0xFF171717),fontFamily=FontFamily.Serif)},confirmButton={TextButton(onClick={showMoreActions=false;showModelSettings=true}){Text("模型设置",color=Color(0xFF171717))}},dismissButton={TextButton(onClick={showMoreActions=false}){Text("取消",color=Color(0xFF777777))}},containerColor=Color.White)
 
     if (showModelSettings) {
         AlertDialog(
@@ -312,6 +287,18 @@ private suspend fun requestChatCompletion(
     } finally {
         connection.disconnect()
     }
+}
+
+@Composable
+private fun ProfileAvatar(uri:String?,fallback:String,modifier:Modifier=Modifier) {
+ val context=LocalContext.current
+ val bitmap by produceState<android.graphics.Bitmap?>(null,uri) {
+  value=withContext(Dispatchers.IO){runCatching{if(uri.isNullOrBlank()) null else context.contentResolver.openInputStream(Uri.parse(uri))?.use{BitmapFactory.decodeStream(it)}}.getOrNull()}
+ }
+ Surface(modifier,shape=CircleShape,color=Color(0xFFE2E2E2)) {
+  if(bitmap!=null) Image(bitmap!!.asImageBitmap(),contentDescription=fallback,modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=ContentScale.Crop)
+  else Box(contentAlignment=Alignment.Center){Text(fallback.take(1),color=Color(0xFF333333),fontFamily=FontFamily.Serif,fontSize=15.sp)}
+ }
 }
 
 @Composable
