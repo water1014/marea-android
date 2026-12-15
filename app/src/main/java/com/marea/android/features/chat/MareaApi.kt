@@ -21,7 +21,11 @@ data class MareaApiConfig(
     val model: String,
     val apiKey: String,
     val sessionId: String,
-    val headersJson: String = ""
+    val headersJson: String = "",
+    val temperature: Float = 0.7f,
+    val maxTokens: Int = 0,
+    val contextLimit: Int = 40,
+    val timeoutSec: Int = 120
 ) {
     val isReady: Boolean get() = baseUrl.isNotBlank() && model.isNotBlank()
 
@@ -87,7 +91,13 @@ object MareaApi {
         val session = p.getString("oc_session", null)
             ?: UUID.randomUUID().toString().also { p.edit().putString("oc_session", it).apply() }
         val headers = p.getString("cfg_" + provider.id + "_headers", "").orEmpty()
-        return MareaApiConfig(provider, url, model, key, session, headers)
+        return MareaApiConfig(
+            provider, url, model, key, session, headers,
+            temperature = p.getFloat("cfg_" + provider.id + "_temp", 0.7f),
+            maxTokens = p.getInt("cfg_" + provider.id + "_maxtok", 0),
+            contextLimit = p.getInt("cfg_" + provider.id + "_ctx", 40),
+            timeoutSec = p.getInt("cfg_" + provider.id + "_timeout", 120)
+        )
     }
 
     fun save(context: Context, cfg: MareaApiConfig) {
@@ -97,6 +107,10 @@ object MareaApi {
             .putString("cfg_" + cfg.provider.id + "_model", cfg.model.trim())
             .putString("cfg_" + cfg.provider.id + "_key", cfg.apiKey.trim())
             .putString("cfg_" + cfg.provider.id + "_headers", cfg.headersJson.trim())
+            .putFloat("cfg_" + cfg.provider.id + "_temp", cfg.temperature)
+            .putInt("cfg_" + cfg.provider.id + "_maxtok", cfg.maxTokens)
+            .putInt("cfg_" + cfg.provider.id + "_ctx", cfg.contextLimit)
+            .putInt("cfg_" + cfg.provider.id + "_timeout", cfg.timeoutSec)
             .putString("api_endpoint", cfg.baseUrl.trim())
             .putString("model_name", cfg.model.trim())
             .putString("api_key", cfg.apiKey.trim())
@@ -114,7 +128,7 @@ object MareaApi {
         val c = URL(url).openConnection() as HttpURLConnection
         c.requestMethod = method
         c.connectTimeout = 15000
-        c.readTimeout = 120000
+        c.readTimeout = cfg.timeoutSec.coerceIn(10, 600) * 1000
         c.setRequestProperty("Content-Type", "application/json")
         c.setRequestProperty("Accept", "application/json")
         if (cfg.apiKey.isNotBlank()) c.setRequestProperty("Authorization", "Bearer " + cfg.apiKey)
@@ -198,6 +212,8 @@ object MareaApi {
             .put("model", cfg.model)
             .put("messages", messages)
             .put("stream", false)
+            .put("temperature", cfg.temperature.toDouble())
+        if (cfg.maxTokens > 0) body.put("max_tokens", cfg.maxTokens)
         val c = connect(cfg, cfg.endpoint("/chat/completions"), "POST")
         try {
             c.doOutput = true
