@@ -9,11 +9,11 @@ import com.marea.android.core.navigation.MareaDestination
 import com.marea.android.features.chat.ChatHomeScreen
 
 @Composable
-fun MareaPageHost(destination: MareaDestination) {
+fun MareaPageHost(destination: MareaDestination, onChatBack: () -> Unit = {}) {
     val stateHolder = rememberSaveableStateHolder()
     stateHolder.SaveableStateProvider(destination.name) {
         when (destination) {
-            MareaDestination.CHAT -> ChatHomeScreen()
+            MareaDestination.CHAT -> ChatHomeScreen(onBack = onChatBack)
             else -> Box(Modifier.fillMaxSize())
         }
     }
