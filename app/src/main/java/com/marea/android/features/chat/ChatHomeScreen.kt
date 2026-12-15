@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -196,26 +197,36 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     }
 
     Column(Modifier.fillMaxSize().background(Color.White).imePadding()) {
-        Surface(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-            shape = RoundedCornerShape(18.dp),
-            color = Color.White.copy(alpha = 0.84f),
-            shadowElevation = 2.dp
+        Column(
+            Modifier.fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.White,
+                        0.6f to Color.White.copy(alpha = 0.92f),
+                        1f to Color.White.copy(alpha = 0f)
+                    )
+                )
+                .padding(top = 4.dp, bottom = 8.dp)
         ) {
-        Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 8.dp), verticalAlignment=Alignment.CenterVertically) {
-            androidx.compose.material3.IconButton(onClick=onBack, modifier=Modifier.size(40.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription="返回", tint=Color(0xFF1A1A1A))
+            Row(
+                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                    Text("☰", fontSize = 18.sp, color = Color(0xFF2A2A28))
+                }
+                Text(
+                    companionName,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    fontFamily = MareaSerif,
+                    fontSize = 20.sp,
+                    color = Color(0xFF22221F)
+                )
+                androidx.compose.material3.IconButton(onClick = onOpenChatManagement, modifier = Modifier.size(40.dp)) {
+                    Text("⋯", fontSize = 20.sp, color = Color(0xFF3C3F44))
+                }
             }
-            Spacer(Modifier.width(8.dp))
-            MareaSquareAvatar(companionAvatar, companionName, MareaChatStyleStore.style.meta)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f), verticalArrangement=Arrangement.Center) {
-                Text(companionName, color=Color(0xFF1A1A1A), fontSize=16.sp, fontWeight=FontWeight.SemiBold, fontFamily=FontFamily.Serif)
-            }
-            androidx.compose.material3.IconButton(onClick=onOpenChatManagement, modifier=Modifier.size(40.dp)) {
-                Icon(Icons.Filled.MoreHoriz, contentDescription="聊天管理", tint=Color(0xFF4A4D52))
-            }
-        }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!chatWallpaper.isNullOrBlank()) {
@@ -266,42 +277,62 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 }
             }
         }
-        Surface(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = Color.White.copy(alpha = 0.9f),
-            shadowElevation = 3.dp
+        Column(
+            Modifier.fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0f),
+                        0.4f to Color.White.copy(alpha = 0.9f),
+                        1f to Color.White.copy(alpha = 0.98f)
+                    )
+                )
+                .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 8.dp)
         ) {
-        Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),verticalAlignment=Alignment.Bottom) {
-            androidx.compose.material3.IconButton(onClick=onOpenChatManagement,modifier=Modifier.size(42.dp)) {
-                Icon(Icons.Filled.Add,contentDescription="添加",tint=Color(0xFF4A4D52))
-            }
-            Spacer(Modifier.width(5.dp))
-            Surface(Modifier.weight(1f).defaultMinSize(minHeight=44.dp),shape=RoundedCornerShape(14.dp),color=Color(0xFFF5F6F7)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)) {
+                if (draft.isEmpty()) {
+                    Text(
+                        "Don't leave me on read",
+                        color = Color(0xFFB3B1AB),
+                        fontSize = 16.sp,
+                        fontFamily = MareaSerif
+                    )
+                }
                 BasicTextField(
-                    value=draft,onValueChange={draft=it},
-                    modifier=Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),
-                    textStyle=androidx.compose.ui.text.TextStyle(fontSize=16.sp,color=Color(0xFF1A1A1A),fontFamily=FontFamily.Serif,lineHeight=22.sp),
-                    maxLines=6,
-                    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
-                    keyboardActions=KeyboardActions(onSend={ if(!isSending && draft.isNotBlank()) sendMessage() }),
-                    decorationBox={ inner ->
-                        Box {
-                            if(draft.isEmpty()) Text("发送消息…",color=Color(0xFFA8A8A8),fontSize=15.sp,fontFamily=FontFamily.Serif)
-                            inner()
-                        }
-                    }
+                    value = draft,
+                    onValueChange = { draft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        fontSize = 16.sp,
+                        color = Color(0xFF1F1F1D),
+                        fontFamily = MareaSerif,
+                        lineHeight = 23.sp
+                    ),
+                    maxLines = 6,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { if (!isSending && draft.isNotBlank()) sendMessage() })
                 )
             }
-            Spacer(Modifier.width(5.dp))
-            androidx.compose.material3.IconButton(onClick={draft+="😊"},modifier=Modifier.size(42.dp)) {
-                Icon(Icons.Filled.EmojiEmotions,contentDescription="表情",tint=Color(0xFF777777))
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GlassRound("＋") { onOpenChatManagement() }
+                Spacer(Modifier.width(8.dp))
+                GlassRound("☺") { draft += "😊" }
+                Spacer(Modifier.width(8.dp))
+                GlassRound("☁") { wallpaperPicker.launch(arrayOf("image/*")) }
+                Spacer(Modifier.weight(1f))
+                Surface(shape = RoundedCornerShape(14.dp), color = Color(0x12000000)) {
+                    Text(
+                        MareaApi.load(context).model.ifBlank { "未配置模型" },
+                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        fontSize = 11.sp,
+                        color = Color(0xFF5F5D57)
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                GlassRound(if (isSending) "·" else if (draft.isNotBlank()) "↑" else "●") {
+                    if (!isSending && draft.isNotBlank()) sendMessage()
+                }
             }
-            androidx.compose.material3.IconButton(onClick={if(!isSending && draft.isNotBlank()) sendMessage()},enabled=!isSending && draft.isNotBlank(),modifier=Modifier.size(42.dp)) {
-                if(isSending) CircularProgressIndicator(Modifier.size(19.dp),color=Color(0xFF777777),strokeWidth=2.dp)
-                else Icon(Icons.AutoMirrored.Filled.Send,contentDescription="发送",tint=if(draft.isNotBlank()) Color(0xFF1A1A1A) else Color(0xFFB8B8B8))
-            }
-        }
         }
     }
     selectedMessage?.let { message ->
@@ -549,6 +580,20 @@ private fun MareaReasoning(message: ChatMessage) {
                 lineHeight = 20.sp,
                 color = Color(0xFF6F6D67)
             )
+        }
+    }
+}
+
+@Composable
+private fun GlassRound(symbol: String, onClick: () -> Unit) {
+    Surface(
+        Modifier.size(38.dp).clickable(onClick = onClick),
+        shape = CircleShape,
+        color = Color.White.copy(alpha = 0.55f),
+        border = androidx.compose.foundation.BorderStroke(0.8.dp, Color.White.copy(alpha = 0.8f))
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(symbol, fontSize = 15.sp, color = Color(0xFF4A4A46))
         }
     }
 }
