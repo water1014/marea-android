@@ -41,7 +41,7 @@ private val Muted = Color(0xFF8C8C8C)
 private val Hairline = Color(0xFFE8E8E8)
 
 @Composable
-fun ChatManagementScreen(onBack: () -> Unit = {}) {
+fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
     var wallpaper by remember { mutableStateOf(prefs.getString("chat_wallpaper_uri", null)) }
@@ -103,6 +103,20 @@ fun ChatManagementScreen(onBack: () -> Unit = {}) {
                         prefs.edit().remove("chat_wallpaper_uri").apply()
                     }) { Text("恢复", color = Muted) }
                 }
+            }
+            HorizontalDivider(color = Hairline)
+            Spacer(Modifier.height(24.dp))
+            Text("外观", color = Muted, fontSize = 12.sp, letterSpacing = 1.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth().height(58.dp).clickable(onClick = onOpenChatStyle),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("聊天样式", color = Ink, fontSize = 16.sp, fontFamily = FontFamily.Serif)
+                    Text("气泡、头像、字号、虚线", color = Muted, fontSize = 12.sp)
+                }
+                Text("›", color = Muted, fontSize = 22.sp)
             }
             HorizontalDivider(color = Hairline)
             Spacer(Modifier.height(24.dp))
@@ -264,16 +278,6 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
                     )
                 }
             }
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            config.headersJson,
-            { config = config.copy(headersJson = it); saved = false },
-            Modifier.fillMaxWidth(),
-            label = { Text("请求头（OpenCode 已内置，可留空）") },
-            placeholder = { Text("可留空，例 X-Title: XIAOWO") },
-            minLines = 2,
-            maxLines = 4
         )
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
