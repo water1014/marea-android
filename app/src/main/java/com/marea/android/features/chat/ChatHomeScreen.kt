@@ -1,6 +1,13 @@
 package com.marea.android.features.chat
 
 import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.text.font.FontStyle
+import com.marea.android.design.theme.MareaSerif
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -54,7 +61,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-private data class ChatMessage(val id: String, val text: String, val fromUser: Boolean)
+private data class ChatMessage(
+    val id: String,
+    val text: String,
+    val fromUser: Boolean,
+    val at: Long = System.currentTimeMillis(),
+    val isError: Boolean = false
+)
 
 @Composable
 fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {}, onOpenSettings: () -> Unit = {}) {
@@ -64,6 +77,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     val companionName = profile.getString("right_name", "宋祁") ?: "宋祁"
     val companionAvatar = profile.getString("right_avatar", null)
     val userAvatar = profile.getString("left_avatar", null)
+    val userName = profile.getString("left_name", null)?.ifBlank { "You" } ?: "You"
     var chatWallpaper by remember { mutableStateOf(preferences.getString("chat_wallpaper_uri", null)) }
     val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -88,16 +102,16 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
 
     fun saveMessages() {
         val array = JSONArray()
-        messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser)) }
+        messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser).put("at", it.at).put("isError", it.isError)) }
         preferences.edit().putString("messages", array.toString()).apply()
     }
 
     fun sendMessage() {
         val prompt = draft.trim()
         if (prompt.isEmpty() || isSending) return
-        val apiEndpoint = endpoint.trim()
-        val apiModel = model.trim()
-        val apiSecret = apiKey.trim()
+        val apiEndpoint = preferences.getString("api_endpoint", "").orEmpty().trim().also { endpoint = it }
+        val apiModel = preferences.getString("model_name", "").orEmpty().trim().also { model = it }
+        val apiSecret = preferences.getString("api_key", "").orEmpty().trim().also { apiKey = it }
         if (apiEndpoint.isBlank() || apiModel.isBlank()) {
             onOpenSettings()
             return
@@ -108,15 +122,16 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         isSending = true
         scope.launch {
             try {
-                val history = messages.map { it.fromUser to it.text }
+                val systemPrompt = preferences.getString("system_prompt", "").orEmpty()
+                val history = messages.filter { !it.isError }.takeLast(40).map { it.fromUser to it.text }
                 val reply = withContext(Dispatchers.IO) {
-                    requestChatCompletion(apiEndpoint, apiSecret, apiModel, history)
+                    requestChatCompletion(apiEndpoint, apiSecret, apiModel, systemPrompt, history)
                 }
                 messages.add(ChatMessage(UUID.randomUUID().toString(), reply, false))
                 saveMessages()
             } catch (error: Exception) {
                 val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
-                messages.add(ChatMessage(UUID.randomUUID().toString(), "请求失败：" + reason, false))
+                messages.add(ChatMessage(UUID.randomUUID().toString(), "请求失败：" + reason, false, isError = true))
                 saveMessages()
             } finally {
                 isSending = false
@@ -133,9 +148,9 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         saveMessages()
         selectedMessage = null
         isSending = true
-        val apiEndpoint = endpoint.trim()
-        val apiModel = model.trim()
-        val apiSecret = apiKey.trim()
+        val apiEndpoint = preferences.getString("api_endpoint", "").orEmpty().trim().also { endpoint = it }
+        val apiModel = preferences.getString("model_name", "").orEmpty().trim().also { model = it }
+        val apiSecret = preferences.getString("api_key", "").orEmpty().trim().also { apiKey = it }
         if (apiEndpoint.isBlank() || apiModel.isBlank()) {
             isSending = false
             onOpenSettings()
@@ -143,15 +158,16 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         }
         scope.launch {
             try {
-                val history = messages.map { it.fromUser to it.text }
+                val systemPrompt = preferences.getString("system_prompt", "").orEmpty()
+                val history = messages.filter { !it.isError }.takeLast(40).map { it.fromUser to it.text }
                 val reply = withContext(Dispatchers.IO) {
-                    requestChatCompletion(apiEndpoint, apiSecret, apiModel, history)
+                    requestChatCompletion(apiEndpoint, apiSecret, apiModel, systemPrompt, history)
                 }
                 messages.add(ChatMessage(UUID.randomUUID().toString(), reply, false))
                 saveMessages()
             } catch (error: Exception) {
                 val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
-                messages.add(ChatMessage(UUID.randomUUID().toString(), "请求失败：" + reason, false))
+                messages.add(ChatMessage(UUID.randomUUID().toString(), "请求失败：" + reason, false, isError = true))
                 saveMessages()
             } finally {
                 isSending = false
@@ -169,7 +185,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription="返回", tint=Color(0xFF1A1A1A))
             }
             Spacer(Modifier.width(8.dp))
-            ProfileAvatar(companionAvatar, companionName, Modifier.size(36.dp))
+            MareaSquareAvatar(companionAvatar, companionName)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement=Arrangement.Center) {
                 Text(companionName, color=Color(0xFF1A1A1A), fontSize=16.sp, fontWeight=FontWeight.SemiBold, fontFamily=FontFamily.Serif)
@@ -203,52 +219,24 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 Box(Modifier.fillMaxSize().background(Color.White))
             }
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val bubbleMaxWidth = maxWidth * 0.62f
+                val bubbleMaxWidth = maxWidth * 0.74f
                 LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal=12.dp, vertical=8.dp),
                     state=listState,
-                    verticalArrangement=Arrangement.spacedBy(8.dp)
+                    verticalArrangement=Arrangement.spacedBy(2.dp)
                 ) {
-                    items(messages, key={it.id}) { message ->
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement=if(message.fromUser) Arrangement.End else Arrangement.Start,
-                            verticalAlignment=Alignment.Bottom
-                        ) {
-                            if(!message.fromUser) {
-                                ProfileAvatar(companionAvatar, companionName, Modifier.size(36.dp))
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            Surface(
-                                Modifier.widthIn(max=bubbleMaxWidth).combinedClickable(
-                                    onClick={},
-                                    onLongClick={selectedMessage=message}
-                                ),
-                                shape=RoundedCornerShape(16.dp),
-                                color=if(message.fromUser) Color(0xFFF2F2F2) else Color.White,
-                                border=if(message.fromUser) null else androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE6E6E6)),
-                                shadowElevation=0.dp
-                            ) {
-                                SelectionContainer {
-                                    Text(
-                                        message.text,
-                                        Modifier.padding(horizontal=13.dp, vertical=9.dp),
-                                        fontSize=16.sp,
-                                        color=Color(0xFF1A1A1A),
-                                        fontFamily=FontFamily.Serif,
-                                        lineHeight=22.4.sp
-                                    )
-                                }
-                            }
-                            if(message.fromUser) {
-                                Spacer(Modifier.width(9.dp))
-                                ProfileAvatar(userAvatar, "我", Modifier.size(36.dp))
-                            }
-                        }
+                    items(messages, key={it.id}) { message -> MareaMessageBlock(
+                            message = message,
+                            name = if (message.fromUser) userName else companionName,
+                            avatarUri = if (message.fromUser) userAvatar else companionAvatar,
+                            isUser = message.fromUser,
+                            maxBubbleWidth = bubbleMaxWidth,
+                            onLongClick = { selectedMessage = message }
+                        )
                     }
                     if(isSending) item {
                         Row(verticalAlignment=Alignment.CenterVertically) {
-                            ProfileAvatar(companionAvatar, companionName, Modifier.size(36.dp))
+                            MareaSquareAvatar(companionAvatar, companionName)
                             Spacer(Modifier.width(10.dp))
                             CircularProgressIndicator(Modifier.size(17.dp),color=Color(0xFF555555),strokeWidth=2.dp)
                         }
@@ -320,6 +308,7 @@ private suspend fun requestChatCompletion(
     endpoint: String,
     apiKey: String,
     model: String,
+    systemPrompt: String,
     history: List<Pair<Boolean, String>>
 ): String {
     val base = endpoint.trim().trimEnd('/')
@@ -329,6 +318,9 @@ private suspend fun requestChatCompletion(
         else -> base + "/v1/chat/completions"
     }
     val requestMessages = JSONArray()
+    if (systemPrompt.isNotBlank()) {
+        requestMessages.put(JSONObject().put("role", "system").put("content", systemPrompt))
+    }
     history.forEach { (fromUser, text) ->
         requestMessages.put(JSONObject().put("role", if (fromUser) "user" else "assistant").put("content", text))
     }
@@ -390,8 +382,135 @@ private fun readChatMessages(raw: String): List<ChatMessage> = runCatching {
             val item = array.getJSONObject(index)
             val text = item.optString("text")
             if (text.isNotBlank()) add(ChatMessage(
-                item.optString("id").ifBlank { UUID.randomUUID().toString() }, text, item.optBoolean("fromUser")
+                item.optString("id").ifBlank { UUID.randomUUID().toString() }, text,
+                item.optBoolean("fromUser"), item.optLong("at", 0L),
+                item.optBoolean("isError", false)
             ))
         }
     }
 }.getOrDefault(emptyList())
+
+
+@Composable
+private fun MareaMessageBlock(
+    message: ChatMessage,
+    name: String,
+    avatarUri: String?,
+    isUser: Boolean,
+    maxBubbleWidth: androidx.compose.ui.unit.Dp,
+    onLongClick: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 16.dp),
+        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isUser) {
+                MareaNameStamp(name, message.at, alignEnd = true)
+                Spacer(Modifier.width(10.dp))
+                MareaSquareAvatar(avatarUri, name)
+            } else {
+                MareaSquareAvatar(avatarUri, name)
+                Spacer(Modifier.width(10.dp))
+                MareaNameStamp(name, message.at, alignEnd = false)
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        MareaDashedDivider(Modifier.fillMaxWidth())
+        Spacer(Modifier.height(9.dp))
+        Surface(
+            Modifier.widthIn(max = maxBubbleWidth).combinedClickable(
+                onClick = {},
+                onLongClick = onLongClick
+            ),
+            shape = RoundedCornerShape(24.dp),
+            color = if (isUser) Color(0xFFF1EFEA) else Color(0xFFFFFFFF),
+            shadowElevation = if (isUser) 0.dp else 1.dp
+        ) {
+            SelectionContainer {
+                Text(
+                    message.text,
+                    Modifier.padding(horizontal = 17.dp, vertical = 12.dp),
+                    fontSize = 16.sp,
+                    color = Color(0xFF2A2A28),
+                    fontFamily = MareaSerif,
+                    lineHeight = 26.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MareaNameStamp(name: String, at: Long, alignEnd: Boolean) {
+    Column(horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
+        Text(
+            name,
+            fontFamily = MareaSerif,
+            fontStyle = FontStyle.Italic,
+            fontSize = 15.sp,
+            color = Color(0xFF55534F),
+            maxLines = 1
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            formatChatStamp(at),
+            fontFamily = MareaSerif,
+            fontSize = 10.sp,
+            letterSpacing = 1.6.sp,
+            color = Color(0xFF9C9A94)
+        )
+    }
+}
+
+@Composable
+private fun MareaDashedDivider(modifier: Modifier = Modifier) {
+    Canvas(modifier.height(1.dp)) {
+        drawLine(
+            color = Color(0xFFCFCDC6),
+            start = androidx.compose.ui.geometry.Offset(0f, 0f),
+            end = androidx.compose.ui.geometry.Offset(size.width, 0f),
+            strokeWidth = 1f,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
+        )
+    }
+}
+
+@Composable
+private fun MareaSquareAvatar(uri: String?, name: String) {
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                if (uri.isNullOrBlank()) null
+                else context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+    }
+    Surface(Modifier.size(42.dp), shape = RoundedCornerShape(13.dp), color = Color(0xFFE9E7E1)) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = name,
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp)),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    name.take(1),
+                    fontFamily = MareaSerif,
+                    fontSize = 16.sp,
+                    color = Color(0xFF6B6A66)
+                )
+            }
+        }
+    }
+}
+
+private fun formatChatStamp(at: Long): String {
+    if (at <= 0L) return ""
+    return runCatching {
+        SimpleDateFormat("EEE · HH:mm:ss", Locale.ENGLISH).format(Date(at)).uppercase(Locale.ENGLISH)
+    }.getOrDefault("")
+}
