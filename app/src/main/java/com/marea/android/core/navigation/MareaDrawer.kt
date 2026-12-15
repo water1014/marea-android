@@ -31,9 +31,9 @@ fun MareaDrawer(
         Column(Modifier.fillMaxSize().padding(horizontal = MareaDimensions.DrawerHorizontalPadding)) {
             Spacer(Modifier.height(30.dp))
             Text(
-                "潮汐归处",
-                fontSize = 13.sp,
-                letterSpacing = 1.5.sp,
+                "WHERE THE TIDE RETURNS",
+                fontSize = 11.sp,
+                letterSpacing = 1.4.sp,
                 color = MareaColors.SecondaryText,
                 fontFamily = FontFamily.Serif
             )
@@ -58,8 +58,9 @@ fun MareaDrawer(
                         letterSpacing = 2.5.sp
                     )
                     Text(
-                        "让灵感自由流动",
-                        fontSize = 10.sp,
+                        "LET IDEAS FLOW",
+                        fontSize = 9.sp,
+                        letterSpacing = 1.2.sp,
                         color = MareaColors.SecondaryText
                     )
                 }
