@@ -11,12 +11,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,9 +47,7 @@ fun ChatHomeScreen() {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("marea_chat_local", Context.MODE_PRIVATE) }
     val characters = remember {
-        mutableStateListOf<ChatCharacter>().apply {
-            addAll(readCharacters(preferences.getString("characters", "[]") ?: "[]"))
-        }
+        mutableStateListOf<ChatCharacter>().apply { addAll(readCharacters(preferences.getString("characters", "[]") ?: "[]")) }
     }
     var selectedCharacter by remember { mutableStateOf<ChatCharacter?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -77,11 +76,7 @@ fun ChatHomeScreen() {
                 TextButton(onClick = ::openNewCharacter) { Text("+", color = Color(0xFF343430), fontSize = 24.sp) }
             }
             if (characters.isEmpty()) {
-                Column(
-                    Modifier.fillMaxSize().padding(bottom = 48.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
+                Column(Modifier.fillMaxSize().padding(bottom = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Surface(Modifier.size(58.dp), shape = CircleShape, color = Color(0xFFECEBE7)) {
                         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                             Text("♡", fontSize = 26.sp, color = Color(0xFF77756F))
@@ -91,17 +86,9 @@ fun ChatHomeScreen() {
             } else {
                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(characters, key = { it.id }) { character ->
-                        Surface(
-                            Modifier.fillMaxWidth().clickable { selectedCharacter = character },
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.White
-                        ) {
+                        Surface(Modifier.fillMaxWidth().clickable { selectedCharacter = character }, shape = RoundedCornerShape(16.dp), color = Color.White) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(Modifier.size(44.dp), shape = CircleShape, color = Color(0xFFECEBE7)) {
-                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                        Text(character.name.take(1), fontFamily = FontFamily.Serif, fontSize = 19.sp, color = Color(0xFF55534E))
-                                    }
-                                }
+                                CharacterAvatar(character.name, 44)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                     Text(character.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF292925))
                                     if (character.description.isNotBlank()) {
@@ -130,8 +117,8 @@ fun ChatHomeScreen() {
             title = { Text(if (editingId == null) "添加角色" else "编辑角色", fontFamily = FontFamily.Serif) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(nameDraft, { nameDraft = it }, label = { Text("角色名称") }, singleLine = true)
-                    OutlinedTextField(descriptionDraft, { descriptionDraft = it }, label = { Text("简介 / 备注") }, minLines = 2, maxLines = 4)
+                    androidx.compose.material3.OutlinedTextField(nameDraft, { nameDraft = it }, label = { Text("角色名称") }, singleLine = true)
+                    androidx.compose.material3.OutlinedTextField(descriptionDraft, { descriptionDraft = it }, label = { Text("简介 / 备注") }, minLines = 2, maxLines = 4)
                 }
             },
             confirmButton = {
@@ -165,44 +152,99 @@ fun ChatHomeScreen() {
 }
 
 @Composable
-private fun LocalConversationScreen(
-    character: ChatCharacter,
-    preferences: android.content.SharedPreferences,
-    onBack: () -> Unit
-) {
-    val storageKey = "messages_${character.id}"
-    val messages = remember(character.id) {
-        mutableStateListOf<LocalMessage>().apply {
-            addAll(readMessages(preferences.getString(storageKey, "[]") ?: "[]"))
+private fun CharacterAvatar(name: String, diameter: Int) {
+    Surface(Modifier.size(diameter.dp), shape = RoundedCornerShape(12.dp), color = Color(0xFFE7E6E2)) {
+        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+            Text(name.take(1), fontFamily = FontFamily.Serif, fontSize = (diameter / 2.2f).sp, color = Color(0xFF55534E))
         }
     }
+}
+
+@Composable
+private fun LocalConversationScreen(character: ChatCharacter, preferences: android.content.SharedPreferences, onBack: () -> Unit) {
+    val storageKey = "messages_${character.id}"
+    val messages = remember(character.id) {
+        mutableStateListOf<LocalMessage>().apply { addAll(readMessages(preferences.getString(storageKey, "[]") ?: "[]")) }
+    }
     var draft by remember(character.id) { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().background(Color(0xFFF7F7F5))) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("‹", fontSize = 27.sp, color = Color(0xFF343430)) }
-            Text(character.name, fontFamily = FontFamily.Serif, fontSize = 20.sp, color = Color(0xFF292925))
+
+    Column(Modifier.fillMaxSize().background(Color(0xFFF1F1EF))) {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFFF9F9F7)).padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBack) { Text("‹", fontSize = 28.sp, color = Color(0xFF343430)) }
+            CharacterAvatar(character.name, 38)
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(character.name, fontFamily = FontFamily.Serif, fontSize = 18.sp, color = Color(0xFF292925))
+                if (character.description.isNotBlank()) Text(character.description, fontSize = 10.sp, color = Color(0xFF96948E), maxLines = 1)
+            }
+            Text("⋯", modifier = Modifier.padding(horizontal = 8.dp), fontSize = 25.sp, color = Color(0xFF55534E))
         }
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(messages, key = { it.id }) { message ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start) {
-                    Surface(shape = RoundedCornerShape(16.dp), color = if (message.fromUser) Color(0xFFE6E5E1) else Color.White) {
-                        Text(message.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), fontSize = 14.sp, color = Color(0xFF292925))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    if (!message.fromUser) {
+                        CharacterAvatar(character.name, 36)
+                        Spacer(Modifier.width(9.dp))
+                    }
+                    Surface(
+                        shape = RoundedCornerShape( if (message.fromUser) 16.dp else 4.dp, 16.dp, 16.dp, 16.dp),
+                        color = if (message.fromUser) Color(0xFFE3E2DE) else Color.White,
+                        shadowElevation = 0.5.dp
+                    ) {
+                        Text(message.text, Modifier.padding(horizontal = 14.dp, vertical = 11.dp), fontSize = 14.sp, color = Color(0xFF292925))
+                    }
+                    if (message.fromUser) {
+                        Spacer(Modifier.width(9.dp))
+                        Surface(Modifier.size(36.dp), shape = RoundedCornerShape(12.dp), color = Color(0xFFD8D7D2)) {
+                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                Text("我", fontSize = 13.sp, color = Color(0xFF55534E))
+                            }
+                        }
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), placeholder = { Text("输入消息…") }, maxLines = 4)
-            TextButton(enabled = draft.isNotBlank(), onClick = {
-                messages.add(LocalMessage(UUID.randomUUID().toString(), draft.trim(), true))
-                val array = JSONArray()
-                messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser)) }
-                preferences.edit().putString(storageKey, array.toString()).apply()
-                draft = ""
-            }) { Text("发送", color = Color(0xFF343430)) }
+        Column(Modifier.fillMaxWidth().background(Color(0xFFF9F9F7)).padding(horizontal = 12.dp, vertical = 9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("◉", modifier = Modifier.padding(end = 11.dp), fontSize = 21.sp, color = Color(0xFF66645E))
+                Surface(Modifier.weight(1f), shape = RoundedCornerShape(18.dp), color = Color(0xFFEDECE8)) {
+                    BasicTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = Color(0xFF292925)),
+                        decorationBox = { inner ->
+                            if (draft.isEmpty()) Text("输入消息", fontSize = 14.sp, color = Color(0xFF9A9892))
+                            inner()
+                        },
+                        maxLines = 4
+                    )
+                }
+                TextButton(
+                    enabled = draft.isNotBlank(),
+                    onClick = {
+                        messages.add(LocalMessage(UUID.randomUUID().toString(), draft.trim(), true))
+                        val array = JSONArray()
+                        messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser)) }
+                        preferences.edit().putString(storageKey, array.toString()).apply()
+                        draft = ""
+                    }
+                ) { Text("发送", color = Color(0xFF343430), fontWeight = FontWeight.Medium) }
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 5.dp, top = 7.dp), horizontalArrangement = Arrangement.spacedBy(25.dp)) {
+                Text("☻", fontSize = 21.sp, color = Color(0xFF77756F), modifier = Modifier.clickable { draft += "😊" })
+                Text("＋", fontSize = 22.sp, color = Color(0xFF77756F))
+                Text("Aa", fontSize = 17.sp, color = Color(0xFF77756F))
+            }
         }
     }
 }
