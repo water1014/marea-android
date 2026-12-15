@@ -102,9 +102,9 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
         Spacer(Modifier.height(18.dp))
 
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            StatCell("0", "TOTAL")
-            StatCell("0", "PINNED")
-            StatCell("0", "PENDING")
+            StatCell("0", "TOTAL", Modifier.weight(1f))
+            StatCell("0", "PINNED", Modifier.weight(1f))
+            StatCell("0", "PENDING", Modifier.weight(1f))
         }
         Spacer(Modifier.height(14.dp))
         HorizontalDivider(color = MemLine)
@@ -148,8 +148,8 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
 }
 
 @Composable
-private fun StatCell(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+private fun StatCell(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
         Text(value, fontSize = 24.sp, fontFamily = MareaSerif, fontWeight = FontWeight.Medium, color = MemInk)
         Spacer(Modifier.height(3.dp))
         Text(label, fontSize = 9.sp, letterSpacing = 1.6.sp, color = MemMuted)
