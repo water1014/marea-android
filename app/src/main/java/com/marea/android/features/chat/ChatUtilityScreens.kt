@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -203,36 +205,54 @@ fun SettingsHomeScreen(
     var modelName by remember { mutableStateOf(prefs.getString("model_name", null).orEmpty()) }
     LaunchedEffect(Unit) { modelName = prefs.getString("model_name", null).orEmpty() }
 
-    Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 22.dp)) {
-        Spacer(Modifier.height(22.dp))
+    Column(
+        Modifier.fillMaxSize().background(Color.White)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        Spacer(Modifier.height(20.dp))
         PersonalProfileHeader(
             name = profileName,
             avatarUri = profileAvatarUri,
             onAvatarClick = onAvatarClick,
             onEditClick = onOpenProfileEditor
         )
-        Spacer(Modifier.height(28.dp))
-        HorizontalDivider(color = Hairline)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(26.dp))
+        HorizontalDivider(color = Color(0xFFE5E5E5), thickness = 1.dp)
+        Spacer(Modifier.height(22.dp))
+
+        SettingsGroupLabel("偏好")
+        Spacer(Modifier.height(7.dp))
         SettingsRow("外观与主题", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_APPEARANCE) })
-        HorizontalDivider(color = Hairline)
         SettingsRow("聊天设置", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_CHAT) })
-        HorizontalDivider(color = Hairline)
+
+        Spacer(Modifier.height(19.dp))
+        SettingsGroupLabel("智能与数据")
+        Spacer(Modifier.height(7.dp))
         SettingsRow("记忆与数据", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_MEMORY) })
-        HorizontalDivider(color = Hairline)
         SettingsRow("模型与 API", detail = modelName.ifBlank { "尚未配置" }, onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.CHAT_MODEL_SETTINGS) })
-        HorizontalDivider(color = Hairline)
         SettingsRow("连接与工具", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_CONNECTIONS) })
-        HorizontalDivider(color = Hairline)
+
+        Spacer(Modifier.height(19.dp))
+        SettingsGroupLabel("应用")
+        Spacer(Modifier.height(7.dp))
         SettingsRow("通知与后台", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_NOTIFICATIONS) })
-        HorizontalDivider(color = Hairline)
         SettingsRow("隐私与安全", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_PRIVACY) })
-        HorizontalDivider(color = Hairline)
         SettingsRow("存储与缓存", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_STORAGE) })
-        HorizontalDivider(color = Hairline)
         SettingsRow("关于 MAREA", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_ABOUT) })
-        HorizontalDivider(color = Hairline)
+        Spacer(Modifier.height(28.dp))
     }
+}
+
+@Composable
+private fun SettingsGroupLabel(title: String) {
+    Text(
+        title,
+        color = Color(0xFF969696),
+        fontSize = 12.sp,
+        letterSpacing = 1.2.sp,
+        fontFamily = FontFamily.Serif
+    )
 }
 
 @Composable
@@ -251,12 +271,12 @@ private fun PersonalProfileHeader(
         }
     }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onEditClick).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(76.dp).clip(CircleShape)
-                .background(Color(0xFFF0F0F0)).clickable(onClick = onAvatarClick),
+            Modifier.size(86.dp).clip(CircleShape)
+                .background(Color(0xFFF1F1F1)).clickable(onClick = onAvatarClick),
             contentAlignment = Alignment.Center
         ) {
             if (bitmap.value != null) {
@@ -267,16 +287,21 @@ private fun PersonalProfileHeader(
                     contentScale = ContentScale.Crop
                 )
             } else {
-                Text(name.trim().firstOrNull()?.uppercase() ?: "M", color = Color(0xFF777777), fontFamily = FontFamily.Serif, fontSize = 30.sp)
+                Text(name.trim().firstOrNull()?.uppercase() ?: "M", color = Color(0xFF777777), fontFamily = FontFamily.Serif, fontSize = 34.sp)
             }
         }
-        Spacer(Modifier.width(18.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(name, color = Ink, fontSize = 20.sp, fontFamily = FontFamily.Serif, maxLines = 1)
-            Spacer(Modifier.height(5.dp))
-            Text("个人资料", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.width(20.dp))
+        Row(
+            Modifier.weight(1f).height(86.dp).clickable(onClick = onEditClick),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                Text(name, color = Ink, fontSize = 22.sp, fontFamily = FontFamily.Serif, maxLines = 1)
+                Spacer(Modifier.height(7.dp))
+                Text("个人资料", color = Muted, fontSize = 13.sp, letterSpacing = 0.3.sp)
+            }
+            Text("›", color = Color(0xFFAAAAAA), fontSize = 25.sp)
         }
-        Text("›", color = Muted, fontSize = 24.sp)
     }
 }
 
@@ -287,7 +312,8 @@ private fun SettingsRow(
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(onClick = onClick).padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = if (detail.isNullOrBlank()) 52.dp else 60.dp)
+            .clickable(onClick = onClick).padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -297,8 +323,6 @@ private fun SettingsRow(
                 Text(detail, color = Muted, fontSize = 12.sp)
             }
         }
-        TextButton(onClick = onClick) {
-            Text("›", color = Muted, fontSize = 22.sp)
-        }
+        Text("›", color = Color(0xFFAAAAAA), fontSize = 23.sp)
     }
 }
