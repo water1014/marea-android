@@ -185,7 +185,7 @@ private fun NavigationSection(
             letterSpacing = 1.2.sp,
             fontWeight = FontWeight.SemiBold,
             color = MareaColors.SectionLabel,
-            fontFamily = FontFamily.SansSerif
+            fontFamily = FontFamily.Serif
         )
         Spacer(Modifier.height(6.dp))
         destinations.forEach { destination ->
