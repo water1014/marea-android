@@ -14,6 +14,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -156,18 +163,20 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
     }
 
     Column(Modifier.fillMaxSize().background(Color.White).imePadding()) {
-        Row(Modifier.fillMaxWidth().height(72.dp).background(Color.White).padding(horizontal=12.dp), verticalAlignment=Alignment.CenterVertically) {
-            Text("‹", Modifier.clickable { onBack() }.padding(horizontal=7.dp), color=Color(0xFF252525), fontSize=36.sp)
-            Spacer(Modifier.width(10.dp))
-            ProfileAvatar(companionAvatar, companionName, Modifier.size(36.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(companionName, color=Color(0xFF171717), fontSize=17.sp, fontWeight=FontWeight.SemiBold, fontFamily=FontFamily.Serif)
-                Text("今天也在等你回我一个字。", color=Color(0xFF9A9A9A), fontSize=12.sp, maxLines=1)
+        Row(Modifier.fillMaxWidth().height(64.dp).background(Color.White).padding(horizontal=14.dp), verticalAlignment=Alignment.CenterVertically) {
+            androidx.compose.material3.IconButton(onClick=onBack, modifier=Modifier.size(40.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription="返回", tint=Color(0xFF1A1A1A))
             }
-            Text("☎", Modifier.clickable { }.padding(horizontal=8.dp), color=Color(0xFF333333), fontSize=21.sp)
-            Text("▣", Modifier.clickable { }.padding(horizontal=8.dp), color=Color(0xFF333333), fontSize=20.sp)
-            Text("···", Modifier.clickable { showMoreActions=true }.padding(start=8.dp), color=Color(0xFF333333), fontSize=23.sp)
+            Spacer(Modifier.width(8.dp))
+            ProfileAvatar(companionAvatar, companionName, Modifier.size(36.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement=Arrangement.Center) {
+                Text(companionName, color=Color(0xFF1A1A1A), fontSize=16.sp, fontWeight=FontWeight.SemiBold, fontFamily=FontFamily.Serif)
+                Text("AI 对话", color=Color(0xFF999999), fontSize=11.sp, lineHeight=14.sp)
+            }
+            androidx.compose.material3.IconButton(onClick={showMoreActions=true}, modifier=Modifier.size(40.dp)) {
+                Icon(Icons.Filled.MoreHoriz, contentDescription="更多", tint=Color(0xFF4A4D52))
+            }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!chatWallpaper.isNullOrBlank()) {
@@ -206,16 +215,33 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
                 if(isSending) item { Row(verticalAlignment=Alignment.CenterVertically) { ProfileAvatar(companionAvatar,companionName,Modifier.size(36.dp)); Spacer(Modifier.width(10.dp)); CircularProgressIndicator(Modifier.size(17.dp),color=Color(0xFF555555),strokeWidth=2.dp) } }
             }
         }
-        Row(Modifier.fillMaxWidth().background(Color.White).padding(start=15.dp,end=15.dp,top=9.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text("+",Modifier.clickable { showMoreActions=true }.padding(horizontal=4.dp),color=Color(0xFF252525),fontSize=34.sp)
-            Spacer(Modifier.width(13.dp))
-            Surface(Modifier.weight(1f).heightIn(min=44.dp),shape=RoundedCornerShape(10.dp),color=Color(0xFFF5F6F7)) {
-                BasicTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=12.dp),textStyle=androidx.compose.ui.text.TextStyle(fontSize=16.sp,color=Color(0xFF1A1A1A),fontFamily=FontFamily.Serif),maxLines=5)
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(start=12.dp,end=14.dp,top=9.dp,bottom=10.dp),verticalAlignment=Alignment.Bottom) {
+            androidx.compose.material3.IconButton(onClick={showMoreActions=true},modifier=Modifier.size(42.dp)) {
+                Icon(Icons.Filled.Add,contentDescription="添加",tint=Color(0xFF4A4D52))
             }
-            Spacer(Modifier.width(13.dp))
-            Text("☺",Modifier.clickable { draft+="😊" }.padding(horizontal=3.dp),color=Color(0xFF333333),fontSize=28.sp)
-            Spacer(Modifier.width(10.dp))
-            Text(if(isSending) "…" else "▥",Modifier.clickable { if(!isSending && draft.isNotBlank()) sendMessage() }.padding(horizontal=3.dp),color=Color(0xFF171717),fontSize=28.sp)
+            Spacer(Modifier.width(5.dp))
+            Surface(Modifier.weight(1f).defaultMinSize(minHeight=44.dp),shape=RoundedCornerShape(14.dp),color=Color(0xFFF5F6F7)) {
+                BasicTextField(
+                    value=draft,onValueChange={draft=it},
+                    modifier=Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),
+                    textStyle=androidx.compose.ui.text.TextStyle(fontSize=16.sp,color=Color(0xFF1A1A1A),fontFamily=FontFamily.Serif,lineHeight=22.sp),
+                    maxLines=6,
+                    decorationBox={ inner ->
+                        Box {
+                            if(draft.isEmpty()) Text("发送消息…",color=Color(0xFFA8A8A8),fontSize=15.sp,fontFamily=FontFamily.Serif)
+                            inner()
+                        }
+                    }
+                )
+            }
+            Spacer(Modifier.width(5.dp))
+            androidx.compose.material3.IconButton(onClick={draft+="😊"},modifier=Modifier.size(42.dp)) {
+                Icon(Icons.Filled.EmojiEmotions,contentDescription="表情",tint=Color(0xFF777777))
+            }
+            androidx.compose.material3.IconButton(onClick={if(!isSending && draft.isNotBlank()) sendMessage()},enabled=!isSending && draft.isNotBlank(),modifier=Modifier.size(42.dp)) {
+                if(isSending) CircularProgressIndicator(Modifier.size(19.dp),color=Color(0xFF777777),strokeWidth=2.dp)
+                else Icon(Icons.AutoMirrored.Filled.Send,contentDescription="发送",tint=if(draft.isNotBlank()) Color(0xFF1A1A1A) else Color(0xFFB8B8B8))
+            }
         }
     }
     if(showMoreActions) AlertDialog(
