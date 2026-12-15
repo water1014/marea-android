@@ -145,15 +145,15 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF5F5F5)).imePadding()) {
-        Row(Modifier.fillMaxWidth().height(82.dp).background(Color.White).padding(horizontal=15.dp), verticalAlignment=Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().background(Color.White).imePadding()) {
+        Row(Modifier.fillMaxWidth().height(72.dp).background(Color.White).padding(horizontal=12.dp), verticalAlignment=Alignment.CenterVertically) {
             Text("‹", Modifier.clickable { onBack() }.padding(horizontal=7.dp), color=Color(0xFF252525), fontSize=36.sp)
             Spacer(Modifier.width(10.dp))
-            ProfileAvatar(companionAvatar, companionName, Modifier.size(46.dp))
+            ProfileAvatar(companionAvatar, companionName, Modifier.size(36.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(companionName, color=Color(0xFF171717), fontSize=17.sp, fontWeight=FontWeight.SemiBold, fontFamily=FontFamily.Serif)
-                Text("今天也在等你回我一个字。", color=Color(0xFF929292), fontSize=11.sp, maxLines=1)
+                Text("今天也在等你回我一个字。", color=Color(0xFF9A9A9A), fontSize=12.sp, maxLines=1)
             }
             Text("☎", Modifier.clickable { }.padding(horizontal=8.dp), color=Color(0xFF333333), fontSize=21.sp)
             Text("▣", Modifier.clickable { }.padding(horizontal=8.dp), color=Color(0xFF333333), fontSize=20.sp)
@@ -161,29 +161,26 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFFF7F7F7),Color(0xFFEDEDED),Color(0xFFF8F8F8))))
-                drawCircle(Color.White.copy(alpha=.34f),size.minDimension*.38f,androidx.compose.ui.geometry.Offset(size.width*.08f,size.height*.24f))
-                drawCircle(Color(0xFFD8D8D8).copy(alpha=.12f),size.minDimension*.31f,androidx.compose.ui.geometry.Offset(size.width*.91f,size.height*.60f))
-                drawCircle(Color.White.copy(alpha=.30f),size.minDimension*.22f,androidx.compose.ui.geometry.Offset(size.width*.56f,size.height*.88f))
+                drawRect(Color.White)
             }
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal=15.dp,vertical=16.dp),state=listState,verticalArrangement=Arrangement.spacedBy(15.dp)) {
+            LazyColumn(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=8.dp),state=listState,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 items(messages,key={it.id}) { message ->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=if(message.fromUser) Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.Bottom) {
-                        if(!message.fromUser) { ProfileAvatar(companionAvatar,companionName,Modifier.size(40.dp)); Spacer(Modifier.width(9.dp)) }
-                        Surface(Modifier.widthIn(max=290.dp).combinedClickable(onClick={},onLongClick={selectedMessage=message}),shape=RoundedCornerShape(topStart=21.dp,topEnd=21.dp,bottomEnd=if(message.fromUser) 7.dp else 21.dp,bottomStart=if(message.fromUser) 21.dp else 7.dp),color=if(message.fromUser) Color(0xFFE9EAEC) else Color.White,shadowElevation=1.dp) {
-                            Text(message.text,Modifier.padding(horizontal=17.dp,vertical=12.dp),fontSize=16.sp,color=Color(0xFF242424),fontFamily=FontFamily.Serif,lineHeight=25.sp)
+                        if(!message.fromUser) { ProfileAvatar(companionAvatar,companionName,Modifier.size(36.dp)); Spacer(Modifier.width(8.dp)) }
+                        Surface(Modifier.widthIn(max=280.dp).combinedClickable(onClick={},onLongClick={selectedMessage=message}),shape=RoundedCornerShape(16.dp),color=if(message.fromUser) Color(0xFFF2F2F2) else Color.White,border=if(message.fromUser) null else androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE6E6E6)),shadowElevation=0.dp) {
+                            Text(message.text,Modifier.padding(horizontal=13.dp,vertical=9.dp),fontSize=16.sp,color=Color(0xFF1A1A1A),fontFamily=FontFamily.Serif,lineHeight=22.4.sp)
                         }
-                        if(message.fromUser) { Spacer(Modifier.width(9.dp)); ProfileAvatar(userAvatar,"我",Modifier.size(40.dp)) }
+                        if(message.fromUser) { Spacer(Modifier.width(9.dp)); ProfileAvatar(userAvatar,"我",Modifier.size(36.dp)) }
                     }
                 }
-                if(isSending) item { Row(verticalAlignment=Alignment.CenterVertically) { ProfileAvatar(companionAvatar,companionName,Modifier.size(43.dp)); Spacer(Modifier.width(10.dp)); CircularProgressIndicator(Modifier.size(17.dp),color=Color(0xFF555555),strokeWidth=2.dp) } }
+                if(isSending) item { Row(verticalAlignment=Alignment.CenterVertically) { ProfileAvatar(companionAvatar,companionName,Modifier.size(36.dp)); Spacer(Modifier.width(10.dp)); CircularProgressIndicator(Modifier.size(17.dp),color=Color(0xFF555555),strokeWidth=2.dp) } }
             }
         }
-        Row(Modifier.fillMaxWidth().background(Color.White).padding(start=15.dp,end=15.dp,top=11.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(start=15.dp,end=15.dp,top=9.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically) {
             Text("+",Modifier.clickable { showMoreActions=true }.padding(horizontal=4.dp),color=Color(0xFF252525),fontSize=34.sp)
             Spacer(Modifier.width(13.dp))
-            Surface(Modifier.weight(1f).heightIn(min=54.dp),shape=RoundedCornerShape(19.dp),color=Color(0xFFF2F3F4)) {
-                BasicTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth().padding(horizontal=15.dp,vertical=16.dp),textStyle=androidx.compose.ui.text.TextStyle(fontSize=15.sp,color=Color(0xFF171717),fontFamily=FontFamily.Serif),maxLines=5)
+            Surface(Modifier.weight(1f).heightIn(min=44.dp),shape=RoundedCornerShape(10.dp),color=Color(0xFFF5F6F7)) {
+                BasicTextField(value=draft,onValueChange={draft=it},modifier=Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=12.dp),textStyle=androidx.compose.ui.text.TextStyle(fontSize=16.sp,color=Color(0xFF1A1A1A),fontFamily=FontFamily.Serif),maxLines=5)
             }
             Spacer(Modifier.width(13.dp))
             Text("☺",Modifier.clickable { draft+="😊" }.padding(horizontal=3.dp),color=Color(0xFF333333),fontSize=28.sp)
