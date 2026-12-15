@@ -11,7 +11,7 @@ import java.util.UUID
 
 enum class MareaProvider(val id: String, val label: String, val defaultUrl: String) {
     DEEPSEEK("deepseek", "DeepSeek", "https://api.deepseek.com/v1"),
-    OPENCODE("opencode", "OpenCode Go", "https://opencode.ai/inference/go"),
+    OPENCODE("opencode", "OpenCode Go", "https://opencode.ai/zen/go"),
     CUSTOM("custom", "OpenAI 兼容", "")
 }
 
