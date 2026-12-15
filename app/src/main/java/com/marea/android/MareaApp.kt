@@ -112,30 +112,32 @@ fun MareaApp() {
             Scaffold(
                 containerColor = MareaColors.Background,
                 topBar = {
-                    CenterAlignedTopAppBar(
-                        title = {
-                            Text(
-                                navigation.currentDestination.title.uppercase(),
-                                fontFamily = FontFamily.Serif,
-                                fontSize = 11.sp,
-                                letterSpacing = 2.sp,
-                                color = MareaColors.SecondaryText,
-                                fontWeight = FontWeight.Medium
+                    if (navigation.currentDestination != MareaDestination.CHAT) {
+                        CenterAlignedTopAppBar(
+                            title = {
+                                Text(
+                                    navigation.currentDestination.title.uppercase(),
+                                    fontFamily = FontFamily.Serif,
+                                    fontSize = 11.sp,
+                                    letterSpacing = 2.sp,
+                                    color = MareaColors.SecondaryText,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            },
+                            navigationIcon = {
+                                TextButton(onClick = { scope.launch { drawerState.open() } }) {
+                                    Text("☰", color = MareaColors.PrimaryText, fontSize = 20.sp)
+                                }
+                            },
+                            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                                containerColor = Color.Transparent
                             )
-                        },
-                        navigationIcon = {
-                            TextButton(onClick = { scope.launch { drawerState.open() } }) {
-                                Text("☰", color = MareaColors.PrimaryText, fontSize = 20.sp)
-                            }
-                        },
-                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                            containerColor = Color.Transparent
                         )
-                    )
+                    }
                 }
             ) { padding ->
                 Box(Modifier.padding(padding)) {
-                    MareaPageHost(navigation.currentDestination)
+                    MareaPageHost(navigation.currentDestination) { if (navigation.canGoBack) navigation.goBack() else scope.launch { drawerState.open() } }
                 }
             }
         }
