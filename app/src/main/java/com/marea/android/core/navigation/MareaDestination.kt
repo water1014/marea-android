@@ -24,3 +24,29 @@ enum class MareaDestination(val title: String, val subtitle: String) {
     STUDIO("Studio", "Themes, CSS styling and live preview"),
     CONSOLE("Console", "Models, APIs and connected tools")
 }
+
+val MareaDestination.cnTitle: String
+    get() = when (this) {
+        MareaDestination.CHAT -> "聊天"
+        MareaDestination.CHAT_MANAGEMENT -> "聊天管理"
+        MareaDestination.CHAT_MODEL_SETTINGS -> "聊天模型"
+        MareaDestination.SETTINGS -> "设置"
+        MareaDestination.SETTINGS_PROFILE -> "个人资料"
+        MareaDestination.SETTINGS_APPEARANCE -> "外观与主题"
+        MareaDestination.SETTINGS_CHAT -> "聊天设置"
+        MareaDestination.SETTINGS_MEMORY -> "记忆与数据"
+        MareaDestination.SETTINGS_CONNECTIONS -> "连接与工具"
+        MareaDestination.SETTINGS_NOTIFICATIONS -> "通知与后台"
+        MareaDestination.SETTINGS_PRIVACY -> "隐私与安全"
+        MareaDestination.SETTINGS_STORAGE -> "存储与缓存"
+        MareaDestination.SETTINGS_ABOUT -> "关于 MAREA"
+        MareaDestination.MOMENTS -> "动态"
+        MareaDestination.DIARY -> "日记"
+        MareaDestination.CALENDAR -> "日历"
+        MareaDestination.LIBRARY -> "资料库"
+        MareaDestination.ARCHIVE -> "记忆档案"
+        MareaDestination.STUDY -> "学习"
+        MareaDestination.GALLERY -> "相册"
+        MareaDestination.STUDIO -> "美化"
+        MareaDestination.CONSOLE -> "控制台"
+    }
