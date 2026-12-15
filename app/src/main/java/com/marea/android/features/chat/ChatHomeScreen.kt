@@ -1,6 +1,8 @@
 package com.marea.android.features.chat
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,6 +55,14 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
     val companionAvatar = profile.getString("right_avatar", null)
     val userAvatar = profile.getString("left_avatar", null)
     var showMoreActions by remember { mutableStateOf(false) }
+    var chatWallpaper by remember { mutableStateOf(preferences.getString("chat_wallpaper_uri", null)) }
+    val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            chatWallpaper = uri.toString()
+            preferences.edit().putString("chat_wallpaper_uri", chatWallpaper).apply()
+        }
+    }
     val messages = remember {
         mutableStateListOf<ChatMessage>().apply {
             addAll(readChatMessages(preferences.getString("messages", "[]") ?: "[]"))
@@ -160,8 +170,28 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
             Text("···", Modifier.clickable { showMoreActions=true }.padding(start=8.dp), color=Color(0xFF333333), fontSize=23.sp)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                drawRect(Color.White)
+            if (!chatWallpaper.isNullOrBlank()) {
+                val wallpaperUri = remember(chatWallpaper) { Uri.parse(chatWallpaper) }
+                val wallpaperBitmap by produceState<android.graphics.Bitmap?>(null, wallpaperUri) {
+                    value = withContext(Dispatchers.IO) {
+                        runCatching {
+                            context.contentResolver.openInputStream(wallpaperUri)?.use { BitmapFactory.decodeStream(it) }
+                        }.getOrNull()
+                    }
+                }
+                if (wallpaperBitmap != null) {
+                    Image(
+                        bitmap = wallpaperBitmap!!.asImageBitmap(),
+                        contentDescription = "聊天背景壁纸",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.5f)))
+                } else {
+                    Box(Modifier.fillMaxSize().background(Color.White))
+                }
+            } else {
+                Box(Modifier.fillMaxSize().background(Color.White))
             }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=8.dp),state=listState,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 items(messages,key={it.id}) { message ->
@@ -188,7 +218,27 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
             Text(if(isSending) "…" else "▥",Modifier.clickable { if(!isSending && draft.isNotBlank()) sendMessage() }.padding(horizontal=3.dp),color=Color(0xFF171717),fontSize=28.sp)
         }
     }
-    if(showMoreActions) AlertDialog(onDismissRequest={showMoreActions=false},title={Text("聊天设置",color=Color(0xFF171717),fontFamily=FontFamily.Serif)},confirmButton={TextButton(onClick={showMoreActions=false;showModelSettings=true}){Text("模型设置",color=Color(0xFF171717))}},dismissButton={TextButton(onClick={showMoreActions=false}){Text("取消",color=Color(0xFF777777))}},containerColor=Color.White)
+    if(showMoreActions) AlertDialog(
+        onDismissRequest={showMoreActions=false},
+        title={Text("聊天设置",color=Color(0xFF171717),fontFamily=FontFamily.Serif)},
+        text={
+            Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick={showMoreActions=false;wallpaperPicker.launch(arrayOf("image/*"))}) {
+                    Text("更换聊天壁纸",color=Color(0xFF171717))
+                }
+                if (!chatWallpaper.isNullOrBlank()) {
+                    TextButton(onClick={
+                        chatWallpaper=null
+                        preferences.edit().remove("chat_wallpaper_uri").apply()
+                        showMoreActions=false
+                    }) { Text("恢复纯白背景",color=Color(0xFF777777)) }
+                }
+            }
+        },
+        confirmButton={TextButton(onClick={showMoreActions=false;showModelSettings=true}){Text("模型设置",color=Color(0xFF171717))}},
+        dismissButton={TextButton(onClick={showMoreActions=false}){Text("取消",color=Color(0xFF777777))}},
+        containerColor=Color.White
+    )
 
     if (showModelSettings) {
         AlertDialog(
