@@ -263,6 +263,16 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
                 }
             }
         )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            config.headersJson,
+            { config = config.copy(headersJson = it); saved = false },
+            Modifier.fillMaxWidth(),
+            label = { Text("自定义请求头（JSON，可留空）") },
+            placeholder = { Text("{"X-Title":"XIAOWO"}") },
+            minLines = 2,
+            maxLines = 4
+        )
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(
