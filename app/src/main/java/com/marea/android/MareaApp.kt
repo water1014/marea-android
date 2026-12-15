@@ -8,11 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,10 +43,6 @@ fun MareaApp() {
     var leftName by rememberSaveable { mutableStateOf(preferences.getString("left_name", "Your name") ?: "Your name") }
     var rightName by rememberSaveable { mutableStateOf(preferences.getString("right_name", "Their name") ?: "Their name") }
     var anniversary by rememberSaveable { mutableStateOf(preferences.getString("anniversary", "") ?: "") }
-    var showProfileEditor by remember { mutableStateOf(false) }
-    var draftLeft by remember { mutableStateOf(leftName) }
-    var draftRight by remember { mutableStateOf(rightName) }
-    var draftAnniversary by remember { mutableStateOf(anniversary) }
 
     val leftAvatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let {
@@ -97,10 +91,8 @@ fun MareaApp() {
                     onLeftAvatarClick = { leftAvatarPicker.launch(arrayOf("image/*")) },
                     onRightAvatarClick = { rightAvatarPicker.launch(arrayOf("image/*")) },
                     onProfileClick = {
-                        draftLeft = leftName
-                        draftRight = rightName
-                        draftAnniversary = anniversary
-                        showProfileEditor = true
+                        navigation.navigateTo(MareaDestination.SETTINGS_PROFILE)
+                        scope.launch { drawerState.close() }
                     },
                     onSelect = { destination ->
                         navigation.navigateTo(destination)
@@ -112,7 +104,7 @@ fun MareaApp() {
             Scaffold(
                 containerColor = MareaColors.Background,
                 topBar = {
-                    if (navigation.currentDestination !in setOf(MareaDestination.CHAT, MareaDestination.CHAT_MANAGEMENT, MareaDestination.CHAT_MODEL_SETTINGS, MareaDestination.SETTINGS_APPEARANCE, MareaDestination.SETTINGS_CHAT, MareaDestination.SETTINGS_MEMORY, MareaDestination.SETTINGS_CONNECTIONS, MareaDestination.SETTINGS_NOTIFICATIONS, MareaDestination.SETTINGS_PRIVACY, MareaDestination.SETTINGS_STORAGE, MareaDestination.SETTINGS_ABOUT)) {
+                    if (navigation.currentDestination !in setOf(MareaDestination.CHAT, MareaDestination.CHAT_MANAGEMENT, MareaDestination.CHAT_MODEL_SETTINGS, MareaDestination.SETTINGS_APPEARANCE, MareaDestination.SETTINGS_CHAT, MareaDestination.SETTINGS_MEMORY, MareaDestination.SETTINGS_CONNECTIONS, MareaDestination.SETTINGS_NOTIFICATIONS, MareaDestination.SETTINGS_PRIVACY, MareaDestination.SETTINGS_STORAGE, MareaDestination.SETTINGS_ABOUT, MareaDestination.SETTINGS_PROFILE)) {
                         CenterAlignedTopAppBar(
                             title = {
                                 Text(
@@ -141,54 +133,27 @@ fun MareaApp() {
                         navigation.currentDestination,
                         onChatBack = { if (navigation.canGoBack) navigation.goBack() else scope.launch { drawerState.open() } },
                         onNavigate = { navigation.navigateTo(it) },
-                        onOpenProfileEditor = {
-                            draftLeft = leftName
-                            draftRight = rightName
-                            draftAnniversary = anniversary
-                            showProfileEditor = true
-                        },
+                        onOpenProfileEditor = { navigation.navigateTo(MareaDestination.SETTINGS_PROFILE) },
                         profileName = leftName,
                         profileAvatarUri = leftAvatar,
-                        onAvatarClick = { leftAvatarPicker.launch(arrayOf("image/*")) }
+                        onAvatarClick = { leftAvatarPicker.launch(arrayOf("image/*")) },
+                        profilePartnerName = rightName,
+                        profileAnniversary = anniversary,
+                        onSaveProfile = { newLeft, newRight, newAnniversary ->
+                            leftName = newLeft.ifBlank { "Your name" }
+                            rightName = newRight.ifBlank { "Their name" }
+                            anniversary = newAnniversary.trim()
+                            preferences.edit()
+                                .putString("left_name", leftName)
+                                .putString("right_name", rightName)
+                                .putString("anniversary", anniversary)
+                                .apply()
+                            if (navigation.canGoBack) navigation.goBack() else navigation.navigateTo(MareaDestination.SETTINGS)
+                        }
                     )
                 }
             }
         }
 
-        if (showProfileEditor) {
-            AlertDialog(
-                onDismissRequest = { showProfileEditor = false },
-                title = { Text("个人资料", fontFamily = FontFamily.Serif) },
-                text = {
-                    Column {
-                        OutlinedTextField(draftLeft, { draftLeft = it }, label = { Text("我的昵称") }, singleLine = true)
-                        OutlinedTextField(draftRight, { draftRight = it }, label = { Text("对方昵称") }, singleLine = true)
-                        OutlinedTextField(
-                            draftAnniversary,
-                            { draftAnniversary = it },
-                            label = { Text("纪念日 · YYYY-MM-DD") },
-                            supportingText = { Text("例如 2025-06-18，留空则不显示天数") },
-                            singleLine = true
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        leftName = draftLeft.ifBlank { "Your name" }
-                        rightName = draftRight.ifBlank { "Their name" }
-                        anniversary = draftAnniversary.trim()
-                        preferences.edit()
-                            .putString("left_name", leftName)
-                            .putString("right_name", rightName)
-                            .putString("anniversary", anniversary)
-                            .apply()
-                        showProfileEditor = false
-                    }) { Text("保存") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showProfileEditor = false }) { Text("取消") }
-                }
-            )
-        }
     }
 }
