@@ -103,32 +103,39 @@ private fun CompanionProfile(
     onProfileClick: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy((-12).dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy((-14).dp), verticalAlignment = Alignment.CenterVertically) {
             ProfileAvatar(leftAvatarUri, Color(0xFFE7E2DF), onLeftAvatarClick)
             ProfileAvatar(rightAvatarUri, Color(0xFFD8DDE0), onRightAvatarClick)
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(0.88f).clip(RoundedCornerShape(10.dp)).clickable(onClick = onProfileClick).padding(vertical = 3.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onProfileClick)
+                .padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(leftName, fontFamily = FontFamily.Serif, fontSize = 14.sp, color = MareaColors.PrimaryText, maxLines = 1)
             Text(rightName, fontFamily = FontFamily.Serif, fontSize = 14.sp, color = MareaColors.PrimaryText, maxLines = 1)
         }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            HorizontalDivider(Modifier.width(34.dp), color = MareaColors.Divider, thickness = 0.8.dp)
-            Text("  ♡  ", fontSize = 16.sp, color = MareaColors.SecondaryText)
-            HorizontalDivider(Modifier.width(34.dp), color = MareaColors.Divider, thickness = 0.8.dp)
+        Spacer(Modifier.height(9.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            HorizontalDivider(Modifier.weight(1f), color = MareaColors.Divider, thickness = 0.8.dp)
+            Text("  ♡  ", fontSize = 13.sp, color = MareaColors.SecondaryText)
+            HorizontalDivider(Modifier.weight(1f), color = MareaColors.Divider, thickness = 0.8.dp)
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(9.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(daysTogether, fontFamily = FontFamily.Serif, fontSize = 25.sp, color = MareaColors.PrimaryText)
-            Spacer(Modifier.width(6.dp))
-            Text("天", fontFamily = FontFamily.Serif, fontSize = 12.sp, color = MareaColors.SecondaryText)
+            Text(daysTogether, fontFamily = FontFamily.Serif, fontSize = 32.sp, color = MareaColors.PrimaryText)
+            Spacer(Modifier.width(7.dp))
+            Column {
+                Text("天", fontFamily = FontFamily.Serif, fontSize = 11.sp, color = MareaColors.SecondaryText)
+                Text("DAYS", fontFamily = FontFamily.Serif, fontSize = 8.sp, letterSpacing = 1.6.sp, color = MareaColors.SectionLabel)
+            }
         }
+        Spacer(Modifier.height(2.dp))
         Text(
             "编辑资料",
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onProfileClick).padding(horizontal = 10.dp, vertical = 6.dp),
@@ -152,7 +159,7 @@ private fun ProfileAvatar(uriString: String?, tint: Color, onClick: () -> Unit) 
         }
     }
     Box(
-        modifier = Modifier.size(68.dp).clip(CircleShape)
+        modifier = Modifier.size(58.dp).clip(CircleShape)
             .background(Brush.linearGradient(listOf(Color.White, tint, Color(0xFFF4F2F0))))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
