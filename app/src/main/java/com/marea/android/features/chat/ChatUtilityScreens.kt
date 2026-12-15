@@ -144,8 +144,13 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
     var apiKey by remember { mutableStateOf(prefs.getString("api_key", "") ?: "") }
     var saved by remember { mutableStateOf(false) }
     var showApiKey by remember { mutableStateOf(false) }
+    var systemPrompt by remember { mutableStateOf(prefs.getString("system_prompt", "") ?: "") }
 
-    Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 22.dp)) {
+    Column(
+        Modifier.fillMaxSize().background(Color.White).imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp)
+    ) {
         Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("‹  返回", color = Ink, fontSize = 15.sp) }
             Spacer(Modifier.weight(1f))
@@ -176,13 +181,24 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
                 }
             }
         )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            systemPrompt,
+            { systemPrompt = it; saved = false },
+            Modifier.fillMaxWidth(),
+            label = { Text("角色设定（system prompt）") },
+            placeholder = { Text("你是谁、怎么说话、什么不能做。这段每次都会先发给模型。") },
+            minLines = 4,
+            maxLines = 10
+        )
         Spacer(Modifier.height(10.dp))
         Spacer(Modifier.height(22.dp))
         Button(
             onClick = {
                 prefs.edit().putString("api_endpoint", endpoint.trim())
                     .putString("api_key", apiKey.trim())
-                    .putString("model_name", model.trim()).apply()
+                    .putString("model_name", model.trim())
+                    .putString("system_prompt", systemPrompt.trim()).apply()
                 saved = true
             },
             enabled = endpoint.isNotBlank() && model.isNotBlank(),
