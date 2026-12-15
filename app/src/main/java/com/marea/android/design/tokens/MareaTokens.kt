@@ -11,10 +11,13 @@ object MareaColors {
     val Divider = Color(0xFFE9E7E1)
     val Accent = Color(0xFF71858B)
     val DrawerScrim = Color(0x1F000000)
+    val Sidebar = Color(0xF7FFFFFF)
+    val SectionLabel = Color(0xFF9A9993)
+    val SelectedNavigation = Color(0xFFEFEFED)
 }
 
 object MareaDimensions {
-    val DrawerWidthFraction = 0.72f
+    val DrawerWidthFraction = 0.78f
     val PageHorizontalPadding = 22.dp
     val DrawerHorizontalPadding = 20.dp
     val StandardCornerRadius = 20.dp
