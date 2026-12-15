@@ -1,6 +1,7 @@
 package com.marea.android
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,12 +25,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.marea.android.core.navigation.MareaDestination
+import com.marea.android.core.preview.MareaLivePreview
 import com.marea.android.core.navigation.MareaDrawer
 import com.marea.android.core.navigation.MareaNavigationState
 import com.marea.android.core.ui.MareaPageHost
 import com.marea.android.design.theme.MareaTheme
 import com.marea.android.design.tokens.MareaColors
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -37,6 +40,15 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun MareaApp() {
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        val isDebugBuild = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (isDebugBuild) {
+            while (true) {
+                MareaLivePreview.refresh()
+                delay(2500)
+            }
+        }
+    }
     val preferences = remember { context.getSharedPreferences("marea_profile", android.content.Context.MODE_PRIVATE) }
     var leftAvatar by rememberSaveable { mutableStateOf(preferences.getString("left_avatar", null)) }
     var rightAvatar by rememberSaveable { mutableStateOf(preferences.getString("right_avatar", null)) }
