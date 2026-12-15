@@ -235,7 +235,6 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 Box(Modifier.fillMaxSize().background(Color.White))
             }
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val bubbleMaxWidth = maxWidth * 0.68f
                 LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal=12.dp, vertical=8.dp),
                     state=listState,
@@ -246,7 +245,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                             name = if (message.fromUser) userName else companionName,
                             avatarUri = if (message.fromUser) userAvatar else companionAvatar,
                             isUser = message.fromUser,
-                            maxBubbleWidth = bubbleMaxWidth,
+                            containerWidth = maxWidth,
                             onLongClick = { selectedMessage = message }
                         )
                     }
@@ -374,45 +373,48 @@ private fun MareaMessageBlock(
     name: String,
     avatarUri: String?,
     isUser: Boolean,
-    maxBubbleWidth: androidx.compose.ui.unit.Dp,
+    containerWidth: androidx.compose.ui.unit.Dp,
     onLongClick: () -> Unit
 ) {
+    val st = MareaChatStyleStore.style
+    val bubble = if (isUser) st.user else st.assistant
+    val meta = st.meta
     Column(
         Modifier.fillMaxWidth().padding(top = 12.dp),
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (isUser) {
-                MareaNameStamp(name, message.at, alignEnd = true)
+                MareaNameStamp(name, message.at, meta, alignEnd = true)
                 Spacer(Modifier.width(10.dp))
-                MareaSquareAvatar(avatarUri, name)
+                MareaSquareAvatar(avatarUri, name, meta)
             } else {
-                MareaSquareAvatar(avatarUri, name)
+                MareaSquareAvatar(avatarUri, name, meta)
                 Spacer(Modifier.width(10.dp))
-                MareaNameStamp(name, message.at, alignEnd = false)
+                MareaNameStamp(name, message.at, meta, alignEnd = false)
             }
         }
         Spacer(Modifier.height(5.dp))
-        MareaDashedDivider(Modifier.fillMaxWidth())
+        MareaDashedDivider(meta.lineColor)
         Spacer(Modifier.height(7.dp))
         MareaReasoning(message)
         Surface(
-            Modifier.widthIn(max = maxBubbleWidth).combinedClickable(
+            Modifier.widthIn(max = containerWidth * bubble.maxWidth).combinedClickable(
                 onClick = {},
                 onLongClick = onLongClick
             ),
-            shape = RoundedCornerShape(22.dp),
-            color = if (isUser) Color(0xFFF1EFEA) else Color(0xFFFFFFFF),
-            shadowElevation = if (isUser) 0.dp else 1.dp
+            shape = RoundedCornerShape(bubble.radius.dp),
+            color = bubble.background,
+            shadowElevation = bubble.shadow.dp
         ) {
             SelectionContainer {
                 Text(
                     message.text,
-                    Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
-                    fontSize = 15.sp,
-                    color = Color(0xFF2A2A28),
+                    Modifier.padding(horizontal = bubble.paddingH.dp, vertical = bubble.paddingV.dp),
+                    fontSize = bubble.fontSize.sp,
+                    color = bubble.text,
                     fontFamily = MareaSerif,
-                    lineHeight = 23.sp
+                    lineHeight = bubble.lineHeight.sp
                 )
             }
         }
@@ -430,32 +432,32 @@ private fun MareaMessageBlock(
 }
 
 @Composable
-private fun MareaNameStamp(name: String, at: Long, alignEnd: Boolean) {
+private fun MareaNameStamp(name: String, at: Long, meta: ChatMetaStyle, alignEnd: Boolean) {
     Column(horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
         Text(
             name,
             fontFamily = MareaSerif,
             fontStyle = FontStyle.Italic,
-            fontSize = 13.sp,
-            color = Color(0xFF55534F),
+            fontSize = meta.nameSize.sp,
+            color = meta.nameColor,
             maxLines = 1
         )
         Spacer(Modifier.height(3.dp))
         Text(
             formatChatStamp(at),
             fontFamily = MareaSerif,
-            fontSize = 9.sp,
+            fontSize = meta.timeSize.sp,
             letterSpacing = 1.2.sp,
-            color = Color(0xFF9C9A94)
+            color = meta.timeColor
         )
     }
 }
 
 @Composable
-private fun MareaDashedDivider(modifier: Modifier = Modifier) {
-    Canvas(modifier.height(1.dp)) {
+private fun MareaDashedDivider(color: Color) {
+    Canvas(Modifier.fillMaxWidth().height(1.dp)) {
         drawLine(
-            color = Color(0xFFCFCDC6),
+            color = color,
             start = androidx.compose.ui.geometry.Offset(0f, 0f),
             end = androidx.compose.ui.geometry.Offset(size.width, 0f),
             strokeWidth = 1f,
@@ -465,8 +467,11 @@ private fun MareaDashedDivider(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MareaSquareAvatar(uri: String?, name: String) {
+private fun MareaSquareAvatar(uri: String?, name: String, meta: ChatMetaStyle) {
+    if (!meta.showAvatar) return
     val context = LocalContext.current
+    val size = meta.avatarSize.dp
+    val shape = RoundedCornerShape(meta.avatarRadius.dp)
     val bitmap by produceState<android.graphics.Bitmap?>(null, uri) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -475,12 +480,12 @@ private fun MareaSquareAvatar(uri: String?, name: String) {
             }.getOrNull()
         }
     }
-    Surface(Modifier.size(34.dp), shape = RoundedCornerShape(10.dp), color = Color(0xFFE9E7E1)) {
+    Surface(Modifier.size(size), shape = shape, color = Color(0xFFE9E7E1)) {
         if (bitmap != null) {
             Image(
                 bitmap = bitmap!!.asImageBitmap(),
                 contentDescription = name,
-                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)),
+                modifier = Modifier.fillMaxSize().clip(shape),
                 contentScale = ContentScale.Crop
             )
         } else {
@@ -488,7 +493,7 @@ private fun MareaSquareAvatar(uri: String?, name: String) {
                 Text(
                     name.take(1),
                     fontFamily = MareaSerif,
-                    fontSize = 13.sp,
+                    fontSize = (meta.avatarSize * 0.38f).sp,
                     color = Color(0xFF6B6A66)
                 )
             }
@@ -502,7 +507,6 @@ private fun formatChatStamp(at: Long): String {
         SimpleDateFormat("EEE · HH:mm:ss", Locale.ENGLISH).format(Date(at)).uppercase(Locale.ENGLISH)
     }.getOrDefault("")
 }
-
 
 @Composable
 private fun MareaReasoning(message: ChatMessage) {
