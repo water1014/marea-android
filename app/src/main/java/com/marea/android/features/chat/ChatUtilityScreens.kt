@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -182,81 +183,58 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
 
 @Composable
 fun SettingsHomeScreen(
-    onOpenChatModel: () -> Unit = {},
+    onNavigate: (com.marea.android.core.navigation.MareaDestination) -> Unit = {},
     onOpenProfileEditor: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
     var modelName by remember { mutableStateOf(prefs.getString("model_name", null).orEmpty()) }
-    var showAbout by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { modelName = prefs.getString("model_name", null).orEmpty() }
-    val versionName = remember {
-        runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
-        }.getOrDefault("—")
-    }
 
     Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 22.dp)) {
-        Spacer(Modifier.height(10.dp))
-        SettingsRow(
-            title = "聊天模型",
-            subtitle = if (modelName.isBlank()) "尚未配置模型" else modelName,
-            action = "配置",
-            onClick = {
-                modelName = prefs.getString("model_name", null).orEmpty()
-                onOpenChatModel()
-            }
-        )
+        Spacer(Modifier.height(8.dp))
+        SettingsRow("个人资料", onClick = onOpenProfileEditor)
         HorizontalDivider(color = Hairline)
-        SettingsRow(
-            title = "个人资料",
-            subtitle = "双头像、昵称与纪念日",
-            action = "编辑",
-            onClick = onOpenProfileEditor
-        )
+        SettingsRow("外观与主题", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_APPEARANCE) })
         HorizontalDivider(color = Hairline)
-        SettingsRow(
-            title = "关于 MAREA",
-            subtitle = "版本 $versionName",
-            action = "查看",
-            onClick = { showAbout = true }
-        )
+        SettingsRow("聊天设置", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_CHAT) })
         HorizontalDivider(color = Hairline)
-    }
-
-    if (showAbout) {
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            title = { Text("MAREA", color = Ink, fontFamily = FontFamily.Serif) },
-            text = { Text("版本 $versionName", color = Muted) },
-            confirmButton = {
-                TextButton(onClick = { showAbout = false }) {
-                    Text("关闭", color = Ink)
-                }
-            },
-            containerColor = Color.White
-        )
+        SettingsRow("记忆与数据", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_MEMORY) })
+        HorizontalDivider(color = Hairline)
+        SettingsRow("模型与 API", detail = modelName.ifBlank { "尚未配置" }, onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.CHAT_MODEL_SETTINGS) })
+        HorizontalDivider(color = Hairline)
+        SettingsRow("连接与工具", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_CONNECTIONS) })
+        HorizontalDivider(color = Hairline)
+        SettingsRow("通知与后台", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_NOTIFICATIONS) })
+        HorizontalDivider(color = Hairline)
+        SettingsRow("隐私与安全", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_PRIVACY) })
+        HorizontalDivider(color = Hairline)
+        SettingsRow("存储与缓存", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_STORAGE) })
+        HorizontalDivider(color = Hairline)
+        SettingsRow("关于 MAREA", onClick = { onNavigate(com.marea.android.core.navigation.MareaDestination.SETTINGS_ABOUT) })
+        HorizontalDivider(color = Hairline)
     }
 }
 
 @Composable
 private fun SettingsRow(
     title: String,
-    subtitle: String,
-    action: String,
+    detail: String? = null,
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(onClick = onClick).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             Text(title, color = Ink, fontSize = 16.sp, fontFamily = FontFamily.Serif)
-            Spacer(Modifier.height(4.dp))
-            Text(subtitle, color = Muted, fontSize = 12.sp)
+            if (!detail.isNullOrBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(detail, color = Muted, fontSize = 12.sp)
+            }
         }
         TextButton(onClick = onClick) {
-            Text(action, color = Ink, fontSize = 14.sp)
+            Text("›", color = Muted, fontSize = 22.sp)
         }
     }
 }
