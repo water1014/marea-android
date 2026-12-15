@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.marea.android.core.navigation.MareaDestination
 import com.marea.android.core.navigation.cnTitle
 import com.marea.android.core.preview.MareaLivePreview
+import com.marea.android.features.chat.MareaChatStyleStore
 import com.marea.android.core.navigation.MareaDrawer
 import com.marea.android.core.navigation.MareaNavigationState
 import com.marea.android.core.ui.MareaPageHost
@@ -42,6 +43,7 @@ import java.time.temporal.ChronoUnit
 fun MareaApp() {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
+        MareaChatStyleStore.load(context)
         val isDebugBuild = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (isDebugBuild) {
             while (true) {
