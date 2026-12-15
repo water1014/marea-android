@@ -27,6 +27,26 @@ fun ChatManagementScreen(onBack: () -> Unit = {}) {
     val prefs = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
     var wallpaper by remember { mutableStateOf(prefs.getString("chat_wallpaper_uri", null)) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var exportStatus by remember { mutableStateOf("") }
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+        if (uri != null) {
+            val raw = prefs.getString("messages", "[]") ?: "[]"
+            val transcript = runCatching {
+                val array = org.json.JSONArray(raw)
+                buildString {
+                    for (i in 0 until array.length()) {
+                        val item = array.getJSONObject(i)
+                        append(if (item.optBoolean("fromUser")) "我" else "对话对象")
+                        append("\\n")
+                        append(item.optString("text"))
+                        append("\\n\\n")
+                    }
+                }
+            }.getOrDefault("")
+            val result = runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(transcript.toByteArray(Charsets.UTF_8)) } }
+            exportStatus = if (result.isSuccess) "聊天记录已导出" else "导出失败，请重试"
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let {
             runCatching { context.contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
