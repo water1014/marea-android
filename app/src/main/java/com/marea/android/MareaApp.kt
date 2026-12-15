@@ -146,7 +146,10 @@ fun MareaApp() {
                             draftRight = rightName
                             draftAnniversary = anniversary
                             showProfileEditor = true
-                        }
+                        },
+                        profileName = leftName,
+                        profileAvatarUri = leftAvatar,
+                        onAvatarClick = { leftAvatarPicker.launch(arrayOf("image/*")) }
                     )
                 }
             }
@@ -155,15 +158,15 @@ fun MareaApp() {
         if (showProfileEditor) {
             AlertDialog(
                 onDismissRequest = { showProfileEditor = false },
-                title = { Text("Our profile") },
+                title = { Text("个人资料", fontFamily = FontFamily.Serif) },
                 text = {
                     Column {
-                        OutlinedTextField(draftLeft, { draftLeft = it }, label = { Text("Your name") }, singleLine = true)
-                        OutlinedTextField(draftRight, { draftRight = it }, label = { Text("Their name") }, singleLine = true)
+                        OutlinedTextField(draftLeft, { draftLeft = it }, label = { Text("我的昵称") }, singleLine = true)
+                        OutlinedTextField(draftRight, { draftRight = it }, label = { Text("对方昵称") }, singleLine = true)
                         OutlinedTextField(
                             draftAnniversary,
                             { draftAnniversary = it },
-                            label = { Text("Anniversary · YYYY-MM-DD") },
+                            label = { Text("纪念日 · YYYY-MM-DD") },
                             supportingText = { Text("例如 2025-06-18，留空则不显示天数") },
                             singleLine = true
                         )
@@ -180,10 +183,10 @@ fun MareaApp() {
                             .putString("anniversary", anniversary)
                             .apply()
                         showProfileEditor = false
-                    }) { Text("Save") }
+                    }) { Text("保存") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showProfileEditor = false }) { Text("Cancel") }
+                    TextButton(onClick = { showProfileEditor = false }) { Text("取消") }
                 }
             )
         }
