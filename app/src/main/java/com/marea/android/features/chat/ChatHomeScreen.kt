@@ -93,6 +93,41 @@ fun ChatHomeScreen() {
         }
     }
 
+    fun regenerateFrom(message: ChatMessage) {
+        if (isSending || message.fromUser) return
+        val selectedIndex = messages.indexOfFirst { it.id == message.id }
+        if (selectedIndex < 0) return
+        val userIndex = (selectedIndex - 1 downTo 0).firstOrNull { messages[it].fromUser } ?: return
+        while (messages.size > userIndex + 1) messages.removeAt(messages.lastIndex)
+        saveMessages()
+        selectedMessage = null
+        isSending = true
+        val apiEndpoint = endpoint.trim()
+        val apiModel = model.trim()
+        val apiSecret = apiKey.trim()
+        if (apiEndpoint.isBlank() || apiModel.isBlank()) {
+            isSending = false
+            showModelSettings = true
+            return
+        }
+        scope.launch {
+            try {
+                val history = messages.map { it.fromUser to it.text }
+                val reply = withContext(Dispatchers.IO) {
+                    requestChatCompletion(apiEndpoint, apiSecret, apiModel, history)
+                }
+                messages.add(ChatMessage(UUID.randomUUID().toString(), reply, false))
+                saveMessages()
+            } catch (error: Exception) {
+                val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
+                messages.add(ChatMessage(UUID.randomUUID().toString(), "请求失败：" + reason, false))
+                saveMessages()
+            } finally {
+                isSending = false
+            }
+        }
+    }
+
     LaunchedEffect(messages.size, isSending) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
@@ -219,6 +254,11 @@ fun ChatHomeScreen() {
             },
             dismissButton = {
                 Row {
+                    if (!message.fromUser && !isSending) {
+                        TextButton(onClick = { regenerateFrom(message) }) {
+                            Text("重新生成", color = Color(0xFF111111))
+                        }
+                    }
                     TextButton(onClick = { messages.removeAll { it.id == message.id }; saveMessages(); selectedMessage = null }) {
                         Text("删除", color = Color(0xFF111111))
                     }
