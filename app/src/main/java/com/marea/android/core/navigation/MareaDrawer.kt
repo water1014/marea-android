@@ -64,19 +64,19 @@ fun MareaDrawer(
                 HorizontalDivider(color = MareaColors.Divider.copy(alpha = 0.75f), thickness = 0.7.dp)
                 Spacer(Modifier.height(20.dp))
                 NavigationSection(
-                    "日常",
+                    "DAILY",
                     listOf(MareaDestination.CHAT, MareaDestination.MOMENTS, MareaDestination.DIARY, MareaDestination.CALENDAR),
                     selected, onSelect
                 )
                 Spacer(Modifier.height(22.dp))
                 NavigationSection(
-                    "收藏与记忆",
+                    "KEEPSAKES",
                     listOf(MareaDestination.LIBRARY, MareaDestination.ARCHIVE, MareaDestination.STUDY, MareaDestination.GALLERY),
                     selected, onSelect
                 )
                 Spacer(Modifier.height(22.dp))
                 NavigationSection(
-                    "创作空间",
+                    "STUDIO",
                     listOf(MareaDestination.STUDIO, MareaDestination.CONSOLE),
                     selected, onSelect
                 )
@@ -210,15 +210,26 @@ private fun DrawerItem(destination: MareaDestination, selected: Boolean, onClick
             .padding(horizontal = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            destination.cnTitle,
-            modifier = Modifier.weight(1f),
-            fontFamily = FontFamily.Serif,
-            fontSize = 16.sp,
-            letterSpacing = 0.15.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = MareaColors.PrimaryText
-        )
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                destination.title.uppercase(),
+                fontFamily = FontFamily.Serif,
+                fontSize = 14.sp,
+                letterSpacing = 1.2.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = MareaColors.PrimaryText,
+                maxLines = 1
+            )
+            Spacer(Modifier.width(9.dp))
+            Text(
+                destination.cnTitle,
+                fontFamily = FontFamily.Serif,
+                fontSize = 10.sp,
+                letterSpacing = 0.4.sp,
+                color = MareaColors.SectionLabel,
+                maxLines = 1
+            )
+        }
         if (selected) {
             Box(Modifier.size(5.dp).clip(CircleShape).background(MareaColors.Accent))
         }
