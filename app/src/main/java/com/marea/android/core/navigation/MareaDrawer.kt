@@ -6,7 +6,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
@@ -34,41 +36,58 @@ fun MareaDrawer(
     selected: MareaDestination,
     leftAvatarUri: String?,
     rightAvatarUri: String?,
+    leftName: String,
+    rightName: String,
+    daysTogether: String,
     onLeftAvatarClick: () -> Unit,
     onRightAvatarClick: () -> Unit,
+    onProfileClick: () -> Unit,
     onSelect: (MareaDestination) -> Unit
 ) {
     ModalDrawerSheet(
         modifier = Modifier.fillMaxHeight().fillMaxWidth(MareaDimensions.DrawerWidthFraction),
-        drawerContainerColor = Color(0xF7FFFFFF)
+        drawerContainerColor = MareaColors.Sidebar
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = MareaDimensions.DrawerHorizontalPadding)) {
-            Spacer(Modifier.height(18.dp))
-            Text(
-                "WHERE THE TIDE RETURNS",
-                fontSize = 9.sp,
-                letterSpacing = 1.8.sp,
-                color = MareaColors.SecondaryText,
-                fontFamily = FontFamily.Cursive,
-                fontWeight = FontWeight.Medium
-            )
-            Spacer(Modifier.height(22.dp))
-            CompanionProfile(leftAvatarUri, rightAvatarUri, onLeftAvatarClick, onRightAvatarClick)
-            Spacer(Modifier.height(24.dp))
-            HorizontalDivider(color = MareaColors.Divider, thickness = 0.7.dp)
-            Spacer(Modifier.height(10.dp))
-            listOf(
-                MareaDestination.CHAT,
-                MareaDestination.MOMENTS,
-                MareaDestination.RADIO,
-                MareaDestination.CONSOLE,
-                MareaDestination.GALLERY,
-                MareaDestination.BOOKS,
-                MareaDestination.STUDIO
-            ).forEach { destination ->
-                DrawerItem(destination, selected == destination) { onSelect(destination) }
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            ) {
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    "WHERE THE TIDE RETURNS",
+                    fontSize = 9.sp,
+                    letterSpacing = 1.8.sp,
+                    color = MareaColors.SecondaryText,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(Modifier.height(22.dp))
+                CompanionProfile(
+                    leftAvatarUri, rightAvatarUri, leftName, rightName, daysTogether,
+                    onLeftAvatarClick, onRightAvatarClick, onProfileClick
+                )
+                Spacer(Modifier.height(24.dp))
+                HorizontalDivider(color = MareaColors.Divider, thickness = 0.7.dp)
+                Spacer(Modifier.height(14.dp))
+                NavigationSection(
+                    "01 / DAILY LIFE",
+                    listOf(MareaDestination.CHAT, MareaDestination.MOMENTS, MareaDestination.DIARY, MareaDestination.CALENDAR),
+                    selected, onSelect
+                )
+                Spacer(Modifier.height(17.dp))
+                NavigationSection(
+                    "02 / COLLECTION",
+                    listOf(MareaDestination.LIBRARY, MareaDestination.ARCHIVE, MareaDestination.STUDY, MareaDestination.GALLERY),
+                    selected, onSelect
+                )
+                Spacer(Modifier.height(17.dp))
+                NavigationSection(
+                    "03 / CREATIVE SPACE",
+                    listOf(MareaDestination.STUDIO, MareaDestination.CONSOLE),
+                    selected, onSelect
+                )
             }
-            Spacer(Modifier.weight(1f))
+            HorizontalDivider(color = MareaColors.Divider, thickness = 0.7.dp)
             DrawerItem(MareaDestination.SETTINGS, selected == MareaDestination.SETTINGS) {
                 onSelect(MareaDestination.SETTINGS)
             }
@@ -81,24 +100,25 @@ fun MareaDrawer(
 private fun CompanionProfile(
     leftAvatarUri: String?,
     rightAvatarUri: String?,
+    leftName: String,
+    rightName: String,
+    daysTogether: String,
     onLeftAvatarClick: () -> Unit,
-    onRightAvatarClick: () -> Unit
+    onRightAvatarClick: () -> Unit,
+    onProfileClick: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy((-10).dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(horizontalArrangement = Arrangement.spacedBy((-10).dp), verticalAlignment = Alignment.CenterVertically) {
             ProfileAvatar(leftAvatarUri, Color(0xFFE7E2DF), onLeftAvatarClick)
             ProfileAvatar(rightAvatarUri, Color(0xFFD8DDE0), onRightAvatarClick)
         }
         Spacer(Modifier.height(8.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(0.76f),
+            modifier = Modifier.fillMaxWidth(0.9f).clickable(onClick = onProfileClick),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Your name", fontFamily = FontFamily.Cursive, fontSize = 15.sp, color = MareaColors.PrimaryText)
-            Text("Their name", fontFamily = FontFamily.Cursive, fontSize = 15.sp, color = MareaColors.PrimaryText)
+            Text(leftName, fontFamily = FontFamily.Serif, fontSize = 14.sp, color = MareaColors.PrimaryText, maxLines = 1)
+            Text(rightName, fontFamily = FontFamily.Serif, fontSize = 14.sp, color = MareaColors.PrimaryText, maxLines = 1)
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -108,10 +128,17 @@ private fun CompanionProfile(
         }
         Spacer(Modifier.height(5.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("—", fontFamily = FontFamily.Serif, fontSize = 29.sp, color = MareaColors.PrimaryText)
+            Text(daysTogether, fontFamily = FontFamily.Serif, fontSize = 24.sp, color = MareaColors.PrimaryText)
             Spacer(Modifier.width(7.dp))
-            Text("DAYS", fontFamily = FontFamily.Serif, fontSize = 11.sp, letterSpacing = 1.4.sp, color = MareaColors.SecondaryText)
+            Text("DAYS", fontFamily = FontFamily.Serif, fontSize = 10.sp, letterSpacing = 1.4.sp, color = MareaColors.SecondaryText)
         }
+        Text(
+            "EDIT PROFILE",
+            modifier = Modifier.clickable(onClick = onProfileClick).padding(top = 3.dp),
+            fontSize = 8.sp,
+            letterSpacing = 1.1.sp,
+            color = MareaColors.SecondaryText
+        )
     }
 }
 
@@ -128,9 +155,7 @@ private fun ProfileAvatar(uriString: String?, tint: Color, onClick: () -> Unit) 
         }
     }
     Box(
-        modifier = Modifier
-            .size(68.dp)
-            .clip(CircleShape)
+        modifier = Modifier.size(68.dp).clip(CircleShape)
             .background(Brush.linearGradient(listOf(Color.White, tint, Color(0xFFF4F2F0))))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -147,22 +172,41 @@ private fun ProfileAvatar(uriString: String?, tint: Color, onClick: () -> Unit) 
 }
 
 @Composable
-private fun DrawerItem(
-    destination: MareaDestination,
-    selected: Boolean,
-    onClick: () -> Unit
+private fun NavigationSection(
+    label: String,
+    destinations: List<MareaDestination>,
+    selected: MareaDestination,
+    onSelect: (MareaDestination) -> Unit
 ) {
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(
+            label,
+            fontSize = 8.sp,
+            letterSpacing = 1.2.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MareaColors.SectionLabel,
+            fontFamily = FontFamily.SansSerif
+        )
+        Spacer(Modifier.height(6.dp))
+        destinations.forEach { destination ->
+            DrawerItem(destination, selected == destination) { onSelect(destination) }
+        }
+    }
+}
+
+@Composable
+private fun DrawerItem(destination: MareaDestination, selected: Boolean, onClick: () -> Unit) {
     Column {
         Row(
-            Modifier.fillMaxWidth().height(50.dp).clickable(onClick = onClick),
+            Modifier.fillMaxWidth().height(43.dp).clickable(onClick = onClick),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 destination.title,
                 modifier = Modifier.weight(1f),
-                fontFamily = FontFamily.Cursive,
-                fontSize = 18.sp,
-                letterSpacing = 0.35.sp,
+                fontFamily = FontFamily.Serif,
+                fontSize = 17.sp,
+                letterSpacing = 0.25.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = MareaColors.PrimaryText
             )
