@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.marea.android.core.navigation.MareaDestination
+import com.marea.android.core.navigation.cnTitle
 import com.marea.android.core.preview.MareaLivePreview
 import com.marea.android.core.navigation.MareaDrawer
 import com.marea.android.core.navigation.MareaNavigationState
@@ -120,10 +121,10 @@ fun MareaApp() {
                         CenterAlignedTopAppBar(
                             title = {
                                 Text(
-                                    navigation.currentDestination.title.uppercase(),
+                                    navigation.currentDestination.cnTitle,
                                     fontFamily = FontFamily.Serif,
-                                    fontSize = 11.sp,
-                                    letterSpacing = 2.sp,
+                                    fontSize = 13.sp,
+                                    letterSpacing = 1.2.sp,
                                     color = MareaColors.SecondaryText,
                                     fontWeight = FontWeight.Medium
                                 )
