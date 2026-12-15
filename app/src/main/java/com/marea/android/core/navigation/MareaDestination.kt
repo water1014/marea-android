@@ -5,6 +5,7 @@ enum class MareaDestination(val title: String, val subtitle: String) {
     CHAT_MANAGEMENT("Chat settings", "Conversation management"),
     CHAT_MODEL_SETTINGS("Chat model", "Model connection settings"),
     SETTINGS("Settings", "Appearance, privacy and app settings"),
+    SETTINGS_PROFILE("Personal profile", "Your personal information"),
     SETTINGS_APPEARANCE("Appearance", "Theme and visual preferences"),
     SETTINGS_CHAT("Chat preferences", "Conversation appearance and behavior"),
     SETTINGS_MEMORY("Memory and data", "Memory, worldbooks and backup"),
