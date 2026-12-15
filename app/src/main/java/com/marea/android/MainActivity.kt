@@ -56,6 +56,10 @@ private enum class MareaPage(val label: String) {
 private fun MareaApp() {
     var page by remember { mutableStateOf(MareaPage.Chat) }
     var drawerOpen by remember { mutableStateOf(true) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Open)
+    LaunchedEffect(drawerOpen) {
+        if (drawerOpen) drawerState.open() else drawerState.close()
+    }
 
     MaterialTheme(
         colorScheme = lightColorScheme(
@@ -67,9 +71,7 @@ private fun MareaApp() {
         )
     ) {
         ModalNavigationDrawer(
-            drawerState = rememberDrawerState(
-                if (drawerOpen) DrawerValue.Open else DrawerValue.Closed
-            ),
+            drawerState = drawerState,
             gesturesEnabled = true,
             scrimColor = Color.Black.copy(alpha = 0.12f),
             drawerContent = {
