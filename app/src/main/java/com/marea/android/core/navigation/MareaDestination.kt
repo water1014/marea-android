@@ -4,6 +4,15 @@ enum class MareaDestination(val title: String, val subtitle: String) {
     CHAT("Chat", "Conversations and companions"),
     CHAT_MANAGEMENT("Chat settings", "Conversation management"),
     CHAT_MODEL_SETTINGS("Chat model", "Model connection settings"),
+    SETTINGS("Settings", "Appearance, privacy and app settings"),
+    SETTINGS_APPEARANCE("Appearance", "Theme and visual preferences"),
+    SETTINGS_CHAT("Chat preferences", "Conversation appearance and behavior"),
+    SETTINGS_MEMORY("Memory and data", "Memory, worldbooks and backup"),
+    SETTINGS_CONNECTIONS("Connections", "MCP and external services"),
+    SETTINGS_NOTIFICATIONS("Notifications", "Notifications and background behavior"),
+    SETTINGS_PRIVACY("Privacy and security", "App protection and permissions"),
+    SETTINGS_STORAGE("Storage", "Files, images and cache"),
+    SETTINGS_ABOUT("About MAREA", "Version and app information"),
     MOMENTS("Moments", "Daily updates and shared moments"),
     DIARY("Diary", "Personal and shared journal"),
     CALENDAR("Calendar", "Dates, plans and reminders"),
@@ -12,6 +21,5 @@ enum class MareaDestination(val title: String, val subtitle: String) {
     STUDY("Study", "Reading and knowledge notes"),
     GALLERY("Gallery", "Images, keepsakes and downloads"),
     STUDIO("Studio", "Themes, CSS styling and live preview"),
-    CONSOLE("Console", "Models, APIs and connected tools"),
-    SETTINGS("Settings", "Appearance, privacy and app settings")
+    CONSOLE("Console", "Models, APIs and connected tools")
 }
