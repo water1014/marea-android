@@ -31,7 +31,7 @@ jobs:
       - name: Download Source Han Serif SC
         run: |
           mkdir -p app/src/main/res/font app/src/main/res/raw
-          curl -fL --retry 3 "https://mirrors.cernet.edu.cn/adobe-fonts/source-han-serif/OTF/SimplifiedChinese/SourceHanSerifSC-Regular.otf" -o app/src/main/res/font/source_han_serif_sc.otf
+          curl -fL --retry 3 "https://raw.githubusercontent.com/adobe-fonts/source-han-serif/release/OTF/SimplifiedChinese/SourceHanSerifSC-Regular.otf" -o app/src/main/res/font/source_han_serif_sc.otf
           curl -fL --retry 3 "https://raw.githubusercontent.com/adobe-fonts/source-han-serif/release/LICENSE.txt" -o app/src/main/res/raw/source_han_serif_license.txt
           test -s app/src/main/res/font/source_han_serif_sc.otf
           test -s app/src/main/res/raw/source_han_serif_license.txt
