@@ -205,7 +205,7 @@ private fun LocalConversationScreen(character: ChatCharacter, preferences: andro
                         Spacer(Modifier.width(9.dp))
                         Surface(Modifier.size(36.dp), shape = RoundedCornerShape(12.dp), color = Color.White) {
                             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                Text("我", fontSize = 13.sp, color = Color.White)
+                                Text("我", fontSize = 13.sp, color = Color(0xFF111111))
                             }
                         }
                     }
@@ -239,7 +239,7 @@ private fun LocalConversationScreen(character: ChatCharacter, preferences: andro
                 ) { Text("发送", color = Color(0xFF343430), fontWeight = FontWeight.Medium) }
             }
             Row(Modifier.fillMaxWidth().padding(start = 5.dp, top = 7.dp)) {
-                Text("☻", fontSize = 21.sp, color = Color(0xFFFFFFFF), modifier = Modifier.clickable { draft += "😊" })
+                Text("☻", fontSize = 21.sp, color = Color(0xFF111111), modifier = Modifier.clickable { draft += "😊" })
             }
         }
     }
