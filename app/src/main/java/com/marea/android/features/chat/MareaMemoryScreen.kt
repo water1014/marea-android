@@ -1,10 +1,12 @@
 package com.marea.android.features.chat
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -23,135 +24,160 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.theme.MareaSerif
+import kotlin.math.abs
 
-private val MemInk = Color(0xFF1A1A1A)
-private val MemMuted = Color(0xFF9A9892)
-private val MemLine = Color(0xFFEDEBE5)
-
-private data class MemCategory(val mark: String, val label: String, val count: Int)
+private val MemCream = Color(0xFFF6F4EE)
+private val MemInk = Color(0xFF2A2926)
+private val MemMuted = Color(0xFF9A968C)
+private val MemLine = Color(0xFFE4E0D6)
 
 @Composable
 fun MareaMemoryScreen(onBack: () -> Unit = {}) {
     val pager = rememberPagerState(pageCount = { 3 })
-    val categories = listOf(
-        MemCategory("\u2661", "关系", 0),
-        MemCategory("\u26A1", "关键", 0),
-        MemCategory("\u2263", "剧情", 0),
-        MemCategory("\u263E", "生活", 0),
-        MemCategory("\u2726", "纪念日", 0)
-    )
 
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(Modifier.fillMaxSize().background(MemCream)) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp),
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 18.dp, top = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 "\u2039",
-                Modifier.clickable(onClick = onBack).padding(end = 14.dp),
+                Modifier.clickable(onClick = onBack).padding(horizontal = 6.dp, vertical = 4.dp),
                 fontSize = 26.sp,
                 color = MemInk
             )
-            Text("Memory", fontSize = 20.sp, fontFamily = MareaSerif, color = MemInk)
-            Spacer(Modifier.weight(1f))
-            Text("\uFF0B", fontSize = 20.sp, color = MemMuted)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "Memories",
+                fontSize = 25.sp,
+                fontFamily = MareaSerif,
+                fontStyle = FontStyle.Italic,
+                color = MemInk
+            )
         }
+
+        Spacer(Modifier.height(14.dp))
 
         HorizontalPager(
             state = pager,
-            modifier = Modifier.fillMaxWidth().height(188.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 54.dp),
-            pageSpacing = 12.dp
-        ) { page ->
+            modifier = Modifier.fillMaxWidth().height(210.dp),
+            contentPadding = PaddingValues(horizontal = 62.dp),
+            pageSpacing = 10.dp
+        ) { index ->
+            val pageOffset = (pager.currentPage - index) + pager.currentPageOffsetFraction
+            val scale = 1f - (abs(pageOffset) * 0.16f).coerceIn(0f, 0.16f)
             Surface(
-                Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(24.dp),
-                color = when (page) {
-                    0 -> Color(0xFFF2F0EA)
-                    1 -> Color(0xFFEDEFF1)
-                    else -> Color(0xFFF3EDEE)
+                Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = 0.55f + (1f - abs(pageOffset).coerceIn(0f, 1f)) * 0.45f
+                },
+                shape = RoundedCornerShape(22.dp),
+                color = when (index) {
+                    0 -> Color(0xFFE9E3D6)
+                    1 -> Color(0xFFE2E5E2)
+                    else -> Color(0xFFE6DFE0)
                 }
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         "OUR MOMENTS",
-                        fontSize = 11.sp,
-                        letterSpacing = 2.sp,
-                        color = Color(0xFF8E8C86)
+                        fontSize = 10.sp,
+                        letterSpacing = 2.4.sp,
+                        color = Color(0xFF8C877D)
                     )
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            repeat(3) { index ->
-                Box(
-                    Modifier.padding(horizontal = 3.dp).size(if (index == pager.currentPage) 7.dp else 5.dp)
-                        .background(
-                            if (index == pager.currentPage) MemInk else Color(0xFFD7D5CF),
-                            CircleShape
-                        )
+
+        Spacer(Modifier.height(18.dp))
+        HorizontalDivider(color = MemLine)
+
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("MEMO", fontSize = 9.sp, letterSpacing = 1.8.sp, color = MemMuted)
+                Spacer(Modifier.height(6.dp))
+                Text("0", fontSize = 40.sp, fontFamily = MareaSerif, color = MemInk)
+                Spacer(Modifier.height(10.dp))
+                Text("THIS WEEK  0", fontSize = 9.sp, letterSpacing = 1.4.sp, color = MemMuted)
+            }
+            Canvas(Modifier.size(76.dp)) {
+                val stroke = 7.dp.toPx()
+                val inset = stroke / 2f
+                drawArc(
+                    color = Color(0xFFDCD6C8),
+                    startAngle = -90f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = Color(0xFFB9AE96),
+                    startAngle = -90f,
+                    sweepAngle = 8f,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
                 )
             }
         }
-        Spacer(Modifier.height(18.dp))
 
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            StatCell("0", "TOTAL", Modifier.weight(1f))
-            StatCell("0", "PINNED", Modifier.weight(1f))
-            StatCell("0", "PENDING", Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(14.dp))
         HorizontalDivider(color = MemLine)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Recent Memories",
+            Modifier.padding(horizontal = 22.dp),
+            fontSize = 17.sp,
+            fontFamily = MareaSerif,
+            fontStyle = FontStyle.Italic,
+            color = MemInk
+        )
+        Spacer(Modifier.height(10.dp))
 
-        categories.forEach { item ->
-            Row(
-                Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(Modifier.size(28.dp), shape = RoundedCornerShape(9.dp), color = Color(0xFFF5F4F0)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(item.mark, fontSize = 13.sp, color = MemMuted)
-                    }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+            listOf(
+                "\u5173\u7CFB" to "",
+                "\u5173\u952E" to "",
+                "\u751F\u6D3B" to ""
+            ).forEach { (label, date) ->
+                Row(
+                    Modifier.fillMaxWidth().height(48.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(label, fontSize = 14.sp, fontFamily = MareaSerif, color = Color(0xFF7C776C))
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        if (date.isBlank()) "\u2014" else date,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.8.sp,
+                        color = MemMuted
+                    )
                 }
-                Spacer(Modifier.width(12.dp))
-                Text(item.label, fontSize = 15.sp, fontFamily = MareaSerif, color = MemInk)
-                Spacer(Modifier.weight(1f))
-                Text(item.count.toString(), fontSize = 14.sp, fontFamily = MareaSerif, color = MemMuted)
+                HorizontalDivider(color = MemLine)
             }
-            HorizontalDivider(color = MemLine, modifier = Modifier.padding(start = 58.dp))
-        }
-
-        Spacer(Modifier.height(46.dp))
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(Modifier.size(52.dp), shape = RoundedCornerShape(16.dp), color = Color(0xFFF5F4F0)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("\u2014", color = Color(0xFFB8B6B0), fontSize = 14.sp)
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Text("暂无记忆", fontSize = 15.sp, fontFamily = MareaSerif, color = MemMuted)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(26.dp))
             Text(
-                "聊天中的重要内容会自动提取为记忆，你也可以手动添加",
+                "\u8FD8\u6CA1\u6709\u8BB0\u5FC6\u3002\u804A\u5929\u91CC\u91CD\u8981\u7684\u4E1C\u897F\u4F1A\u5148\u6536\u5728\u8FD9\u91CC\u3002",
                 fontSize = 12.sp,
-                lineHeight = 19.sp,
-                color = Color(0xFFB5B3AD)
+                lineHeight = 20.sp,
+                color = Color(0xFFB3AEA2)
             )
         }
-    }
-}
-
-@Composable
-private fun StatCell(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
-        Text(value, fontSize = 24.sp, fontFamily = MareaSerif, fontWeight = FontWeight.Medium, color = MemInk)
-        Spacer(Modifier.height(3.dp))
-        Text(label, fontSize = 9.sp, letterSpacing = 1.6.sp, color = MemMuted)
     }
 }
