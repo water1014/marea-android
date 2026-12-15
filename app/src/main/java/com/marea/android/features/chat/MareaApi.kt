@@ -221,7 +221,7 @@ object MareaApi {
                 ?: 0
             val ms = System.currentTimeMillis() - started
             val note = if (prompt > 0) {
-                "缓存 " + (cached * 100 / prompt) + "% · ↑" + prompt + " ↓" + done + " · " + ms + "ms"
+                "入 " + prompt + " · 出 " + done + " · 命中 " + (cached * 100 / prompt) + "%"
             } else {
                 ms.toString() + "ms"
             }
