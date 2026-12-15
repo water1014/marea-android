@@ -204,7 +204,7 @@ private fun DrawerItem(destination: MareaDestination, selected: Boolean, onClick
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            destination.drawerTitle(),
+            destination.cnTitle,
             modifier = Modifier.weight(1f),
             fontFamily = FontFamily.Serif,
             fontSize = 16.sp,
