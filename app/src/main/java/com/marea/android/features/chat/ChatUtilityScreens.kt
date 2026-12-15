@@ -288,7 +288,12 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
                     status = ""
                     scope.launch {
                         try {
-                            status = MareaApi.test(config)
+                            val probe = MareaApi.test(config)
+                            if (probe.workingBaseUrl != null) {
+                                config = config.copy(baseUrl = probe.workingBaseUrl)
+                                saved = false
+                            }
+                            status = probe.message
                         } catch (error: Exception) {
                             status = error.message ?: "测试失败"
                         } finally {
