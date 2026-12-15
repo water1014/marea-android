@@ -112,7 +112,7 @@ fun MareaApp() {
             Scaffold(
                 containerColor = MareaColors.Background,
                 topBar = {
-                    if (navigation.currentDestination !in setOf(MareaDestination.CHAT, MareaDestination.CHAT_MANAGEMENT, MareaDestination.CHAT_MODEL_SETTINGS)) {
+                    if (navigation.currentDestination !in setOf(MareaDestination.CHAT, MareaDestination.CHAT_MANAGEMENT, MareaDestination.CHAT_MODEL_SETTINGS, MareaDestination.SETTINGS_APPEARANCE, MareaDestination.SETTINGS_CHAT, MareaDestination.SETTINGS_MEMORY, MareaDestination.SETTINGS_CONNECTIONS, MareaDestination.SETTINGS_NOTIFICATIONS, MareaDestination.SETTINGS_PRIVACY, MareaDestination.SETTINGS_STORAGE, MareaDestination.SETTINGS_ABOUT)) {
                         CenterAlignedTopAppBar(
                             title = {
                                 Text(
