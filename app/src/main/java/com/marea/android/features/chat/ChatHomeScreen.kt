@@ -2,6 +2,7 @@ package com.marea.android.features.chat
 
 import android.content.Context
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.font.FontStyle
 import com.marea.android.design.theme.MareaSerif
@@ -400,7 +401,7 @@ private fun MareaMessageBlock(
                 onClick = {},
                 onLongClick = onLongClick
             ),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(22.dp),
             color = if (isUser) Color(0xFFF1EFEA) else Color(0xFFFFFFFF),
             shadowElevation = if (isUser) 0.dp else 1.dp
         ) {
@@ -508,26 +509,28 @@ private fun MareaReasoning(message: ChatMessage) {
     val text = message.reasoning
     if (text.isNullOrBlank()) return
     var expanded by remember(message.id) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
         Text(
-            if (expanded) "思考 ⌃" else "思考 ⌄",
-            modifier = Modifier.clickable { expanded = !expanded }.padding(vertical = 4.dp),
+            if (expanded) "Reasoning ⌃" else "Reasoning ⌄",
+            modifier = Modifier.clickable { expanded = !expanded }.padding(vertical = 3.dp),
             fontFamily = MareaSerif,
-            fontSize = 11.sp,
-            letterSpacing = 1.sp,
-            color = Color(0xFF9C9A94)
+            fontStyle = FontStyle.Italic,
+            fontSize = 12.sp,
+            letterSpacing = 0.4.sp,
+            color = Color(0xFF8F8D87)
         )
         if (expanded) {
-            Surface(shape = RoundedCornerShape(12.dp), color = Color(0x0D000000)) {
-                Text(
-                    text,
-                    Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    fontFamily = MareaSerif,
-                    fontSize = 12.sp,
-                    lineHeight = 19.sp,
-                    color = Color(0xFF6B6A66)
-                )
-            }
+            Text(
+                text,
+                Modifier.fillMaxWidth().padding(start = 11.dp, top = 2.dp, bottom = 4.dp)
+                    .drawBehind {
+                        drawRect(Color(0xFFD8D6CF), size = androidx.compose.ui.geometry.Size(1f, size.height))
+                    },
+                fontFamily = MareaSerif,
+                fontSize = 12.5.sp,
+                lineHeight = 20.sp,
+                color = Color(0xFF6F6D67)
+            )
         }
     }
 }
