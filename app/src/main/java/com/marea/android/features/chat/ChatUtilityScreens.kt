@@ -161,21 +161,81 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
 }
 
 @Composable
-fun SettingsHomeScreen(onOpenChatModel: () -> Unit = {}) {
+fun SettingsHomeScreen(
+    onOpenChatModel: () -> Unit = {},
+    onOpenProfileEditor: () -> Unit = {}
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
-    val modelName = prefs.getString("model_name", null).orEmpty()
+    var modelName by remember { mutableStateOf(prefs.getString("model_name", null).orEmpty()) }
+    var showAbout by remember { mutableStateOf(false) }
+    val versionName = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
+        }.getOrDefault("—")
+    }
+
     Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 22.dp)) {
-        Spacer(Modifier.height(24.dp))
-        Text("偏好设置", color = Muted, fontSize = 12.sp, letterSpacing = 1.sp)
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("聊天模型", color = Ink, fontSize = 16.sp, fontFamily = FontFamily.Serif)
-                Text(if (modelName.isBlank()) "尚未配置模型" else modelName, color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        SettingsRow(
+            title = "聊天模型",
+            subtitle = if (modelName.isBlank()) "尚未配置模型" else modelName,
+            action = "配置",
+            onClick = {
+                modelName = prefs.getString("model_name", null).orEmpty()
+                onOpenChatModel()
             }
-            TextButton(onClick = onOpenChatModel) { Text("配置", color = Ink) }
-        }
+        )
         HorizontalDivider(color = Hairline)
+        SettingsRow(
+            title = "个人资料",
+            subtitle = "双头像、昵称与纪念日",
+            action = "编辑",
+            onClick = onOpenProfileEditor
+        )
+        HorizontalDivider(color = Hairline)
+        SettingsRow(
+            title = "关于 MAREA",
+            subtitle = "版本 $versionName",
+            action = "查看",
+            onClick = { showAbout = true }
+        )
+        HorizontalDivider(color = Hairline)
+    }
+
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            title = { Text("MAREA", color = Ink, fontFamily = FontFamily.Serif) },
+            text = { Text("版本 $versionName", color = Muted) },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) {
+                    Text("关闭", color = Ink)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    title: String,
+    subtitle: String,
+    action: String,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Text(title, color = Ink, fontSize = 16.sp, fontFamily = FontFamily.Serif)
+            Spacer(Modifier.height(4.dp))
+            Text(subtitle, color = Muted, fontSize = 12.sp)
+        }
+        TextButton(onClick = onClick) {
+            Text(action, color = Ink, fontSize = 14.sp)
+        }
     }
 }
