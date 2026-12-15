@@ -14,6 +14,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -38,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -172,7 +176,6 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement=Arrangement.Center) {
                 Text(companionName, color=Color(0xFF1A1A1A), fontSize=16.sp, fontWeight=FontWeight.SemiBold, fontFamily=FontFamily.Serif)
-                Text("AI 对话", color=Color(0xFF999999), fontSize=11.sp, lineHeight=14.sp)
             }
             androidx.compose.material3.IconButton(onClick={showMoreActions=true}, modifier=Modifier.size(40.dp)) {
                 Icon(Icons.Filled.MoreHoriz, contentDescription="更多", tint=Color(0xFF4A4D52))
@@ -202,17 +205,58 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
             } else {
                 Box(Modifier.fillMaxSize().background(Color.White))
             }
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal=12.dp,vertical=8.dp),state=listState,verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                items(messages,key={it.id}) { message ->
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=if(message.fromUser) Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.Bottom) {
-                        if(!message.fromUser) { ProfileAvatar(companionAvatar,companionName,Modifier.size(36.dp)); Spacer(Modifier.width(8.dp)) }
-                        Surface(Modifier.widthIn(max=280.dp).combinedClickable(onClick={},onLongClick={selectedMessage=message}),shape=RoundedCornerShape(16.dp),color=if(message.fromUser) Color(0xFFF2F2F2) else Color.White,border=if(message.fromUser) null else androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE6E6E6)),shadowElevation=0.dp) {
-                            Text(message.text,Modifier.padding(horizontal=13.dp,vertical=9.dp),fontSize=16.sp,color=Color(0xFF1A1A1A),fontFamily=FontFamily.Serif,lineHeight=22.4.sp)
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val bubbleMaxWidth = maxWidth * 0.62f
+                LazyColumn(
+                    Modifier.fillMaxSize().padding(horizontal=12.dp, vertical=8.dp),
+                    state=listState,
+                    verticalArrangement=Arrangement.spacedBy(8.dp)
+                ) {
+                    items(messages, key={it.id}) { message ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement=if(message.fromUser) Arrangement.End else Arrangement.Start,
+                            verticalAlignment=Alignment.Bottom
+                        ) {
+                            if(!message.fromUser) {
+                                ProfileAvatar(companionAvatar, companionName, Modifier.size(36.dp))
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Surface(
+                                Modifier.widthIn(max=bubbleMaxWidth).combinedClickable(
+                                    onClick={},
+                                    onLongClick={selectedMessage=message}
+                                ),
+                                shape=RoundedCornerShape(16.dp),
+                                color=if(message.fromUser) Color(0xFFF2F2F2) else Color.White,
+                                border=if(message.fromUser) null else androidx.compose.foundation.BorderStroke(1.dp,Color(0xFFE6E6E6)),
+                                shadowElevation=0.dp
+                            ) {
+                                SelectionContainer {
+                                    Text(
+                                        message.text,
+                                        Modifier.padding(horizontal=13.dp, vertical=9.dp),
+                                        fontSize=16.sp,
+                                        color=Color(0xFF1A1A1A),
+                                        fontFamily=FontFamily.Serif,
+                                        lineHeight=22.4.sp
+                                    )
+                                }
+                            }
+                            if(message.fromUser) {
+                                Spacer(Modifier.width(9.dp))
+                                ProfileAvatar(userAvatar, "我", Modifier.size(36.dp))
+                            }
                         }
-                        if(message.fromUser) { Spacer(Modifier.width(9.dp)); ProfileAvatar(userAvatar,"我",Modifier.size(36.dp)) }
+                    }
+                    if(isSending) item {
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            ProfileAvatar(companionAvatar, companionName, Modifier.size(36.dp))
+                            Spacer(Modifier.width(10.dp))
+                            CircularProgressIndicator(Modifier.size(17.dp),color=Color(0xFF555555),strokeWidth=2.dp)
+                        }
                     }
                 }
-                if(isSending) item { Row(verticalAlignment=Alignment.CenterVertically) { ProfileAvatar(companionAvatar,companionName,Modifier.size(36.dp)); Spacer(Modifier.width(10.dp)); CircularProgressIndicator(Modifier.size(17.dp),color=Color(0xFF555555),strokeWidth=2.dp) } }
             }
         }
         Row(Modifier.fillMaxWidth().background(Color.White).padding(start=12.dp,end=14.dp,top=9.dp,bottom=10.dp),verticalAlignment=Alignment.Bottom) {
@@ -226,6 +270,8 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
                     modifier=Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=12.dp),
                     textStyle=androidx.compose.ui.text.TextStyle(fontSize=16.sp,color=Color(0xFF1A1A1A),fontFamily=FontFamily.Serif,lineHeight=22.sp),
                     maxLines=6,
+                    keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),
+                    keyboardActions=KeyboardActions(onSend={ if(!isSending && draft.isNotBlank()) sendMessage() }),
                     decorationBox={ inner ->
                         Box {
                             if(draft.isEmpty()) Text("发送消息…",color=Color(0xFFA8A8A8),fontSize=15.sp,fontFamily=FontFamily.Serif)
