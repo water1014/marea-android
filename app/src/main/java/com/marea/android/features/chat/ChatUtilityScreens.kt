@@ -1,0 +1,141 @@
+package com.marea.android.features.chat
+
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Ink = Color(0xFF1A1A1A)
+private val Muted = Color(0xFF8C8C8C)
+private val Hairline = Color(0xFFE8E8E8)
+
+@Composable
+fun ChatManagementScreen(onBack: () -> Unit = {}) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
+    var wallpaper by remember { mutableStateOf(prefs.getString("chat_wallpaper_uri", null)) }
+    var showClearConfirm by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let {
+            runCatching { context.contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            wallpaper = it.toString()
+            prefs.edit().putString("chat_wallpaper_uri", it.toString()).apply()
+        }
+    }
+    val messageCount = remember { runCatching { org.json.JSONArray(prefs.getString("messages", "[]") ?: "[]").length() }.getOrDefault(0) }
+
+    Column(Modifier.fillMaxSize().background(Color.White)) {
+        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("‹  返回", color = Ink, fontSize = 15.sp) }
+            Spacer(Modifier.weight(1f))
+            Text("聊天管理", color = Ink, fontFamily = FontFamily.Serif, fontSize = 18.sp)
+            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(48.dp))
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            Spacer(Modifier.height(18.dp))
+            Text("外观", color = Muted, fontSize = 12.sp, letterSpacing = 1.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("聊天壁纸", color = Ink, fontSize = 16.sp, fontFamily = FontFamily.Serif)
+                    Text(if (wallpaper.isNullOrBlank()) "使用纯白背景" else "已设置自选壁纸", color = Muted, fontSize = 12.sp)
+                }
+                TextButton(onClick = { picker.launch(arrayOf("image/*")) }) { Text("更换", color = Ink) }
+            }
+            if (!wallpaper.isNullOrBlank()) {
+                HorizontalDivider(color = Hairline)
+                Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("恢复默认背景", Modifier.weight(1f), color = Ink, fontSize = 14.sp)
+                    TextButton(onClick = {
+                        wallpaper = null
+                        prefs.edit().remove("chat_wallpaper_uri").apply()
+                    }) { Text("恢复", color = Muted) }
+                }
+            }
+            HorizontalDivider(color = Hairline)
+            Spacer(Modifier.height(24.dp))
+            Text("对话", color = Muted, fontSize = 12.sp, letterSpacing = 1.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("消息记录", color = Ink, fontSize = 16.sp, fontFamily = FontFamily.Serif)
+                    Text("$messageCount 条消息保存在本机", color = Muted, fontSize = 12.sp)
+                }
+                TextButton(onClick = { showClearConfirm = true }, enabled = messageCount > 0) { Text("清空", color = Color(0xFF777777)) }
+            }
+            HorizontalDivider(color = Hairline)
+        }
+    }
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text("清空聊天记录？", color = Ink, fontFamily = FontFamily.Serif) },
+            text = { Text("此操作会删除本机保存的全部聊天消息，无法恢复。", color = Muted) },
+            confirmButton = {
+                TextButton(onClick = {
+                    prefs.edit().putString("messages", "[]").apply()
+                    showClearConfirm = false
+                    onBack()
+                }) { Text("清空记录", color = Ink) }
+            },
+            dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("取消", color = Muted) } },
+            containerColor = Color.White
+        )
+    }
+}
+
+@Composable
+fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
+    var endpoint by remember { mutableStateOf(prefs.getString("api_endpoint", "") ?: "") }
+    var model by remember { mutableStateOf(prefs.getString("model_name", "") ?: "") }
+    var apiKey by remember { mutableStateOf(prefs.getString("api_key", "") ?: "") }
+    var saved by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 22.dp)) {
+        Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("‹  返回", color = Ink, fontSize = 15.sp) }
+            Spacer(Modifier.weight(1f))
+            Text("聊天模型", color = Ink, fontFamily = FontFamily.Serif, fontSize = 18.sp)
+            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(48.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("模型连接", color = Muted, fontSize = 12.sp, letterSpacing = 1.sp)
+        Spacer(Modifier.height(14.dp))
+        OutlinedTextField(endpoint, { endpoint = it; saved = false }, Modifier.fillMaxWidth(), label = { Text("API 地址") }, placeholder = { Text("https://api.example.com/v1") }, singleLine = true)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(model, { model = it; saved = false }, Modifier.fillMaxWidth(), label = { Text("模型名称") }, placeholder = { Text("例如 gpt-4o-mini") }, singleLine = true)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(apiKey, { apiKey = it; saved = false }, Modifier.fillMaxWidth(), label = { Text("API Key") }, singleLine = true)
+        Spacer(Modifier.height(10.dp))
+        Text("支持 OpenAI Chat Completions 兼容接口。配置保存在本机。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(22.dp))
+        Button(
+            onClick = {
+                prefs.edit().putString("api_endpoint", endpoint.trim())
+                    .putString("api_key", apiKey.trim())
+                    .putString("model_name", model.trim()).apply()
+                saved = true
+            },
+            enabled = endpoint.isNotBlank() && model.isNotBlank(),
+            colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+        ) { Text(if (saved) "已保存" else "保存设置") }
+    }
+}
