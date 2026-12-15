@@ -58,14 +58,13 @@ import java.util.UUID
 private data class ChatMessage(val id: String, val text: String, val fromUser: Boolean)
 
 @Composable
-fun ChatHomeScreen(onBack: () -> Unit = {}) {
+fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {}, onOpenSettings: () -> Unit = {}) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE) }
     val profile = remember { context.getSharedPreferences("marea_profile", Context.MODE_PRIVATE) }
     val companionName = profile.getString("right_name", "宋祁") ?: "宋祁"
     val companionAvatar = profile.getString("right_avatar", null)
     val userAvatar = profile.getString("left_avatar", null)
-    var showMoreActions by remember { mutableStateOf(false) }
     var chatWallpaper by remember { mutableStateOf(preferences.getString("chat_wallpaper_uri", null)) }
     val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -81,7 +80,6 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
     }
     var draft by remember { mutableStateOf("") }
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
-    var showModelSettings by remember { mutableStateOf(false) }
     var endpoint by remember { mutableStateOf(preferences.getString("api_endpoint", "") ?: "") }
     var apiKey by remember { mutableStateOf(preferences.getString("api_key", "") ?: "") }
     var model by remember { mutableStateOf(preferences.getString("model_name", "") ?: "") }
@@ -102,7 +100,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
         val apiModel = model.trim()
         val apiSecret = apiKey.trim()
         if (apiEndpoint.isBlank() || apiModel.isBlank()) {
-            showModelSettings = true
+            onOpenSettings()
             return
         }
         messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true))
@@ -177,8 +175,8 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
             Column(Modifier.weight(1f), verticalArrangement=Arrangement.Center) {
                 Text(companionName, color=Color(0xFF1A1A1A), fontSize=16.sp, fontWeight=FontWeight.SemiBold, fontFamily=FontFamily.Serif)
             }
-            androidx.compose.material3.IconButton(onClick={showMoreActions=true}, modifier=Modifier.size(40.dp)) {
-                Icon(Icons.Filled.MoreHoriz, contentDescription="更多", tint=Color(0xFF4A4D52))
+            androidx.compose.material3.IconButton(onClick=onOpenChatManagement, modifier=Modifier.size(40.dp)) {
+                Icon(Icons.Filled.MoreHoriz, contentDescription="聊天管理", tint=Color(0xFF4A4D52))
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -290,52 +288,6 @@ fun ChatHomeScreen(onBack: () -> Unit = {}) {
             }
         }
     }
-    if(showMoreActions) AlertDialog(
-        onDismissRequest={showMoreActions=false},
-        title={Text("聊天设置",color=Color(0xFF171717),fontFamily=FontFamily.Serif)},
-        text={
-            Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick={showMoreActions=false;wallpaperPicker.launch(arrayOf("image/*"))}) {
-                    Text("更换聊天壁纸",color=Color(0xFF171717))
-                }
-                if (!chatWallpaper.isNullOrBlank()) {
-                    TextButton(onClick={
-                        chatWallpaper=null
-                        preferences.edit().remove("chat_wallpaper_uri").apply()
-                        showMoreActions=false
-                    }) { Text("恢复纯白背景",color=Color(0xFF777777)) }
-                }
-            }
-        },
-        confirmButton={TextButton(onClick={showMoreActions=false;showModelSettings=true}){Text("模型设置",color=Color(0xFF171717))}},
-        dismissButton={TextButton(onClick={showMoreActions=false}){Text("取消",color=Color(0xFF777777))}},
-        containerColor=Color.White
-    )
-
-    if (showModelSettings) {
-        AlertDialog(
-            onDismissRequest = { showModelSettings = false },
-            title = { Text("模型设置", color = Color(0xFF111111), fontFamily = FontFamily.Serif) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(endpoint, { endpoint = it }, label = { Text("API 地址") }, placeholder = { Text("https://api.example.com/v1") }, singleLine = true)
-                    OutlinedTextField(model, { model = it }, label = { Text("模型名称") }, placeholder = { Text("例如 gpt-4o-mini") }, singleLine = true)
-                    OutlinedTextField(apiKey, { apiKey = it }, label = { Text("API Key") }, singleLine = true)
-                    Text("支持 OpenAI Chat Completions 兼容接口。密钥仅保存在本机。", fontSize = 11.sp, color = Color(0xFF777777))
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = endpoint.isNotBlank() && model.isNotBlank(), onClick = {
-                    preferences.edit().putString("api_endpoint", endpoint.trim())
-                        .putString("api_key", apiKey.trim()).putString("model_name", model.trim()).apply()
-                    showModelSettings = false
-                }) { Text("保存", color = Color(0xFF111111)) }
-            },
-            dismissButton = { TextButton(onClick = { showModelSettings = false }) { Text("取消", color = Color(0xFF777777)) } },
-            containerColor = Color.White
-        )
-    }
-
     selectedMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { selectedMessage = null },
