@@ -66,7 +66,8 @@ private data class ChatMessage(
     val text: String,
     val fromUser: Boolean,
     val at: Long = System.currentTimeMillis(),
-    val isError: Boolean = false
+    val isError: Boolean = false,
+    val reasoning: String? = null
 )
 
 @Composable
@@ -102,7 +103,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
 
     fun saveMessages() {
         val array = JSONArray()
-        messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser).put("at", it.at).put("isError", it.isError)) }
+        messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser).put("at", it.at).put("isError", it.isError).put("reasoning", it.reasoning ?: "")) }
         preferences.edit().putString("messages", array.toString()).apply()
     }
 
@@ -124,10 +125,10 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             try {
                 val systemPrompt = preferences.getString("system_prompt", "").orEmpty()
                 val history = messages.filter { !it.isError }.takeLast(40).map { it.fromUser to it.text }
-                val reply = withContext(Dispatchers.IO) {
+                val (reply, reasoning) = withContext(Dispatchers.IO) {
                     requestChatCompletion(apiEndpoint, apiSecret, apiModel, systemPrompt, history)
                 }
-                messages.add(ChatMessage(UUID.randomUUID().toString(), reply, false))
+                messages.add(ChatMessage(UUID.randomUUID().toString(), reply, false, reasoning = reasoning))
                 saveMessages()
             } catch (error: Exception) {
                 val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
@@ -160,10 +161,10 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             try {
                 val systemPrompt = preferences.getString("system_prompt", "").orEmpty()
                 val history = messages.filter { !it.isError }.takeLast(40).map { it.fromUser to it.text }
-                val reply = withContext(Dispatchers.IO) {
+                val (reply, reasoning) = withContext(Dispatchers.IO) {
                     requestChatCompletion(apiEndpoint, apiSecret, apiModel, systemPrompt, history)
                 }
-                messages.add(ChatMessage(UUID.randomUUID().toString(), reply, false))
+                messages.add(ChatMessage(UUID.randomUUID().toString(), reply, false, reasoning = reasoning))
                 saveMessages()
             } catch (error: Exception) {
                 val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
@@ -219,7 +220,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 Box(Modifier.fillMaxSize().background(Color.White))
             }
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val bubbleMaxWidth = maxWidth * 0.74f
+                val bubbleMaxWidth = maxWidth * 0.68f
                 LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal=12.dp, vertical=8.dp),
                     state=listState,
@@ -310,7 +311,7 @@ private suspend fun requestChatCompletion(
     model: String,
     systemPrompt: String,
     history: List<Pair<Boolean, String>>
-): String {
+): Pair<String, String?> {
     val base = endpoint.trim().trimEnd('/')
     val requestUrl = when {
         base.endsWith("/chat/completions") -> base
@@ -343,10 +344,15 @@ private suspend fun requestChatCompletion(
             val detail = runCatching { JSONObject(responseText).optJSONObject("error")?.optString("message") }.getOrNull()
             throw IllegalStateException("HTTP " + status + if (!detail.isNullOrBlank()) "：" + detail else "")
         }
-        val content = JSONObject(responseText).optJSONArray("choices")
-            ?.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.trim().orEmpty()
+        val payload = JSONObject(responseText).optJSONArray("choices")
+            ?.optJSONObject(0)?.optJSONObject("message")
+        val content = payload?.optString("content")?.trim().orEmpty()
+        val reasoning = payload?.optString("reasoning_content")
+            ?.ifBlank { payload.optString("reasoning") }
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
         if (content.isBlank()) throw IllegalStateException("模型返回内容为空")
-        return content
+        return content to reasoning
     } finally {
         connection.disconnect()
     }
@@ -384,7 +390,8 @@ private fun readChatMessages(raw: String): List<ChatMessage> = runCatching {
             if (text.isNotBlank()) add(ChatMessage(
                 item.optString("id").ifBlank { UUID.randomUUID().toString() }, text,
                 item.optBoolean("fromUser"), item.optLong("at", 0L),
-                item.optBoolean("isError", false)
+                item.optBoolean("isError", false),
+                item.optString("reasoning").takeIf { it.isNotBlank() }
             ))
         }
     }
@@ -401,7 +408,7 @@ private fun MareaMessageBlock(
     onLongClick: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().padding(top = 16.dp),
+        Modifier.fillMaxWidth().padding(top = 12.dp),
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -415,26 +422,27 @@ private fun MareaMessageBlock(
                 MareaNameStamp(name, message.at, alignEnd = false)
             }
         }
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(5.dp))
         MareaDashedDivider(Modifier.fillMaxWidth())
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(7.dp))
+        MareaReasoning(message)
         Surface(
             Modifier.widthIn(max = maxBubbleWidth).combinedClickable(
                 onClick = {},
                 onLongClick = onLongClick
             ),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(20.dp),
             color = if (isUser) Color(0xFFF1EFEA) else Color(0xFFFFFFFF),
             shadowElevation = if (isUser) 0.dp else 1.dp
         ) {
             SelectionContainer {
                 Text(
                     message.text,
-                    Modifier.padding(horizontal = 17.dp, vertical = 12.dp),
-                    fontSize = 16.sp,
+                    Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
+                    fontSize = 15.sp,
                     color = Color(0xFF2A2A28),
                     fontFamily = MareaSerif,
-                    lineHeight = 26.sp
+                    lineHeight = 23.sp
                 )
             }
         }
@@ -448,7 +456,7 @@ private fun MareaNameStamp(name: String, at: Long, alignEnd: Boolean) {
             name,
             fontFamily = MareaSerif,
             fontStyle = FontStyle.Italic,
-            fontSize = 15.sp,
+            fontSize = 13.sp,
             color = Color(0xFF55534F),
             maxLines = 1
         )
@@ -456,8 +464,8 @@ private fun MareaNameStamp(name: String, at: Long, alignEnd: Boolean) {
         Text(
             formatChatStamp(at),
             fontFamily = MareaSerif,
-            fontSize = 10.sp,
-            letterSpacing = 1.6.sp,
+            fontSize = 9.sp,
+            letterSpacing = 1.2.sp,
             color = Color(0xFF9C9A94)
         )
     }
@@ -487,12 +495,12 @@ private fun MareaSquareAvatar(uri: String?, name: String) {
             }.getOrNull()
         }
     }
-    Surface(Modifier.size(42.dp), shape = RoundedCornerShape(13.dp), color = Color(0xFFE9E7E1)) {
+    Surface(Modifier.size(34.dp), shape = RoundedCornerShape(10.dp), color = Color(0xFFE9E7E1)) {
         if (bitmap != null) {
             Image(
                 bitmap = bitmap!!.asImageBitmap(),
                 contentDescription = name,
-                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp)),
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)),
                 contentScale = ContentScale.Crop
             )
         } else {
@@ -500,7 +508,7 @@ private fun MareaSquareAvatar(uri: String?, name: String) {
                 Text(
                     name.take(1),
                     fontFamily = MareaSerif,
-                    fontSize = 16.sp,
+                    fontSize = 13.sp,
                     color = Color(0xFF6B6A66)
                 )
             }
@@ -513,4 +521,34 @@ private fun formatChatStamp(at: Long): String {
     return runCatching {
         SimpleDateFormat("EEE · HH:mm:ss", Locale.ENGLISH).format(Date(at)).uppercase(Locale.ENGLISH)
     }.getOrDefault("")
+}
+
+
+@Composable
+private fun MareaReasoning(message: ChatMessage) {
+    val text = message.reasoning
+    if (text.isNullOrBlank()) return
+    var expanded by remember(message.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Text(
+            if (expanded) "思考 ⌃" else "思考 ⌄",
+            modifier = Modifier.clickable { expanded = !expanded }.padding(vertical = 4.dp),
+            fontFamily = MareaSerif,
+            fontSize = 11.sp,
+            letterSpacing = 1.sp,
+            color = Color(0xFF9C9A94)
+        )
+        if (expanded) {
+            Surface(shape = RoundedCornerShape(12.dp), color = Color(0x0D000000)) {
+                Text(
+                    text,
+                    Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    fontFamily = MareaSerif,
+                    fontSize = 12.sp,
+                    lineHeight = 19.sp,
+                    color = Color(0xFF6B6A66)
+                )
+            }
+        }
+    }
 }
