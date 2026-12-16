@@ -1,4 +1,5 @@
 package com.marea.android.features.chat
+import com.marea.android.design.glass.mareaGlass
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -36,7 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.marea.android.design.theme.MareaSerif
 import kotlin.math.abs
 
-private val MemCream = Color(0xFFFFFFFF)
+private val MemCream = Color.Transparent
 private val MemInk = Color(0xFF1C1C1C)
 private val MemMuted = Color(0xFF969696)
 private val MemLine = Color(0xFFE8E8E8)
@@ -54,18 +55,17 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
         ) { index ->
             val pageOffset = (pager.currentPage - index) + pager.currentPageOffsetFraction
             val scale = 1f - (abs(pageOffset) * 0.16f).coerceIn(0f, 0.16f)
-            Surface(
+            val cardTint = when (index) {
+                0 -> 0.60f
+                1 -> 0.46f
+                else -> 0.72f
+            }
+            Box(
                 Modifier.fillMaxSize().graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                     alpha = 0.55f + (1f - abs(pageOffset).coerceIn(0f, 1f)) * 0.45f
-                },
-                shape = RoundedCornerShape(22.dp),
-                color = when (index) {
-                    0 -> Color(0xFFF2F2F2)
-                    1 -> Color(0xFFEAEAEA)
-                    else -> Color(0xFFFFFFFF)
-                }
+                }.mareaGlass(RoundedCornerShape(22.dp), tint = cardTint)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
