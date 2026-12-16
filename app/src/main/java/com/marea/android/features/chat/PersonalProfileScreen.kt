@@ -50,7 +50,7 @@ fun PersonalProfileScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().background(design.background).imePadding()
+        Modifier.fillMaxSize().imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = design.horizontalPadding.dp)
     ) {
