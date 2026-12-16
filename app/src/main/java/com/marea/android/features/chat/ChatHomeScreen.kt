@@ -191,6 +191,13 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     )
                 }
                 saveMessages()
+                val chatPrefs = context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE)
+                if (chatPrefs.getBoolean("chat_sound", true) && !chatPrefs.getBoolean("chat_dnd", false)) {
+                    runCatching {
+                        val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+                        android.media.RingtoneManager.getRingtone(context, uri)?.play()
+                    }
+                }
             } catch (error: Exception) {
                 val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
                 val i = messages.indexOfFirst { it.id == placeholderId }
