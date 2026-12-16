@@ -99,8 +99,6 @@ fun SettingsHomeScreen(
         Spacer(Modifier.height(8.dp))
         SettingsCard {
             SettingsRow(Icons.Outlined.Palette, "外观与主题", null) { onNavigate(MareaDestination.SETTINGS_APPEARANCE) }
-            SettingsDivider()
-            SettingsRow(Icons.Outlined.ChatBubbleOutline, "聊天设置", null) { onNavigate(MareaDestination.SETTINGS_CHAT) }
         }
 
         Spacer(Modifier.height(20.dp))
