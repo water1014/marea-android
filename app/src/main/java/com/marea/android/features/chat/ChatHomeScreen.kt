@@ -815,8 +815,7 @@ private fun splitReplyText(text: String): List<String> {
     val buffer = StringBuilder()
     trimmed.forEach { char ->
         buffer.append(char)
-        if (char == '
-' || char in "。！？!?～…") {
+        if (char == 10.toChar() || char in "。！？!?～…") {
             val piece = buffer.toString().trim()
             if (piece.isNotBlank()) chunks.add(piece)
             buffer.clear()
