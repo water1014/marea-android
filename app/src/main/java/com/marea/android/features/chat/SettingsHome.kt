@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Share
@@ -123,6 +124,8 @@ fun SettingsHomeScreen(
             SettingsRow(Icons.Outlined.Lock, "隐私与安全", null) { onNavigate(MareaDestination.SETTINGS_PRIVACY) }
             SettingsDivider()
             SettingsRow(Icons.Outlined.Storage, "存储与缓存", null) { onNavigate(MareaDestination.SETTINGS_STORAGE) }
+            SettingsDivider()
+            SettingsRow(Icons.Outlined.NewReleases, "更新说明", "v" + com.marea.android.features.chat.mareaVersionName(context)) { onNavigate(MareaDestination.CHANGELOG) }
             SettingsDivider()
             SettingsRow(Icons.Outlined.Info, "关于 MAREA", null) { onNavigate(MareaDestination.SETTINGS_ABOUT) }
         }
