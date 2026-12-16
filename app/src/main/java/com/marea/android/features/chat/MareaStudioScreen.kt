@@ -47,7 +47,7 @@ fun MareaStudioScreen(onBack: () -> Unit = {}) {
     val parsed = runCatching { MareaChatStyleParser.parse(text) }.getOrNull()
 
     Column(
-        Modifier.fillMaxSize().background(Color.White).imePadding()
+        Modifier.fillMaxSize().imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
     ) {
@@ -81,7 +81,7 @@ fun MareaStudioScreen(onBack: () -> Unit = {}) {
         Spacer(Modifier.height(10.dp))
         Text("样式源码", color = StudioMuted, fontSize = 11.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(6.dp))
-        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFFFFFFF)) {
+        Surface(shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.55f)) {
             BasicTextField(
                 value = text,
                 onValueChange = { text = it; note = "" },
