@@ -78,7 +78,8 @@ private data class ChatMessage(
     val at: Long = System.currentTimeMillis(),
     val isError: Boolean = false,
     val reasoning: String? = null,
-    val usage: String? = null
+    val usage: String? = null,
+    val imageUri: String? = null
 )
 
 @Composable
@@ -119,7 +120,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
 
     fun saveMessages() {
         val array = JSONArray()
-        messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser).put("at", it.at).put("isError", it.isError).put("reasoning", it.reasoning ?: "").put("usage", it.usage ?: "")) }
+        messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser).put("at", it.at).put("isError", it.isError).put("reasoning", it.reasoning ?: "").put("usage", it.usage ?: "").put("imageUri", it.imageUri ?: "")) }
         preferences.edit().putString("messages", array.toString()).apply()
     }
 
@@ -131,7 +132,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             return
         }
         val systemPrompt = MareaApi.systemPrompt(context)
-        val history = messages.filter { !it.isError }.takeLast(cfg.contextLimit.coerceIn(2, 200)).map { it.fromUser to it.text }
+        val history = messages.filter { !it.isError }.takeLast(cfg.contextLimit.coerceIn(2, 200)).map { it.fromUser to it.text.ifBlank { if (it.imageUri != null) "[图片]" else it.text } }
         val placeholderId = UUID.randomUUID().toString()
         messages.add(ChatMessage(placeholderId, "", false))
         isSending = true
@@ -179,6 +180,21 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         }
     }
 
+    var pendingImage by remember { mutableStateOf<String?>(null) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            pendingImage = uri.toString()
+        }
+    }
+    LaunchedEffect(pendingImage) {
+        val uri = pendingImage ?: return@LaunchedEffect
+        pendingImage = null
+        if (isSending) return@LaunchedEffect
+        messages.add(ChatMessage(UUID.randomUUID().toString(), "", true, imageUri = uri))
+        saveMessages()
+        requestReply()
+    }
     fun sendMessage() {
         val prompt = draft.trim()
         if (prompt.isEmpty() || isSending) return
@@ -350,7 +366,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 Spacer(Modifier.width(8.dp))
                 GlassRound(Icons.Outlined.Mood, "表情") { draft += "😊" }
                 Spacer(Modifier.width(8.dp))
-                GlassRound(Icons.Outlined.Photo, "壁纸") { wallpaperPicker.launch(arrayOf("image/*")) }
+                GlassRound(Icons.Outlined.Photo, "发送图片") { imagePicker.launch(arrayOf("image/*")) }
                 Spacer(Modifier.weight(1f))
                 Surface(shape = RoundedCornerShape(14.dp), color = Color(0x12000000)) {
                     Text(
@@ -438,7 +454,8 @@ private fun readChatMessages(raw: String): List<ChatMessage> = runCatching {
                 item.optBoolean("fromUser"), item.optLong("at", 0L),
                 item.optBoolean("isError", false),
                 item.optString("reasoning").takeIf { it.isNotBlank() },
-                item.optString("usage").takeIf { it.isNotBlank() }
+                item.optString("usage").takeIf { it.isNotBlank() },
+                item.optString("imageUri").takeIf { it.isNotBlank() }
             ))
         }
     }
@@ -485,15 +502,22 @@ private fun MareaMessageBlock(
             color = bubble.background,
             shadowElevation = bubble.shadow.dp
         ) {
-            SelectionContainer {
-                Text(
-                    message.text,
-                    Modifier.padding(horizontal = bubble.paddingH.dp, vertical = bubble.paddingV.dp),
-                    fontSize = bubble.fontSize.sp,
-                    color = bubble.text,
-                    fontFamily = MareaSerif,
-                    lineHeight = bubble.lineHeight.sp
-                )
+            Column {
+                if (!message.imageUri.isNullOrBlank()) {
+                    MareaChatImage(message.imageUri)
+                }
+                if (message.text.isNotBlank()) {
+                    SelectionContainer {
+                        Text(
+                            message.text,
+                            Modifier.padding(horizontal = bubble.paddingH.dp, vertical = bubble.paddingV.dp),
+                            fontSize = bubble.fontSize.sp,
+                            color = bubble.text,
+                            fontFamily = MareaSerif,
+                            lineHeight = bubble.lineHeight.sp
+                        )
+                    }
+                }
             }
         }
         if (!message.usage.isNullOrBlank()) {
@@ -681,6 +705,31 @@ private fun DayDivider(at: Long) {
             fontSize = 10.sp,
             letterSpacing = 1.2.sp,
             fontFamily = MareaSerif
+        )
+    }
+}
+
+@Composable
+private fun MareaChatImage(uri: String) {
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+    }
+    val bmp = bitmap
+    if (bmp != null) {
+        Image(
+            bitmap = bmp.asImageBitmap(),
+            contentDescription = "图片",
+            modifier = Modifier.padding(4.dp).widthIn(max = 200.dp).heightIn(max = 240.dp).clip(RoundedCornerShape(16.dp)),
+            contentScale = ContentScale.Fit
+        )
+    } else {
+        Box(
+            Modifier.padding(4.dp).size(120.dp, 80.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF0F0F0))
         )
     }
 }
