@@ -1,5 +1,7 @@
 package com.marea.android
 import com.marea.android.design.glass.MareaGlassWallpaper
+import com.marea.android.design.glass.mareaAppBgUri
+import com.marea.android.design.glass.mareaAppTone
 import com.marea.android.design.glass.LocalMareaBackdrop
 import androidx.compose.runtime.CompositionLocalProvider
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -56,6 +58,9 @@ fun MareaApp() {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         MareaChatStyleStore.load(context)
+        val appStylePrefs = context.getSharedPreferences("marea_app", Context.MODE_PRIVATE)
+        mareaAppBgUri = appStylePrefs.getString("bg_uri", null)
+        mareaAppTone = appStylePrefs.getInt("tone", 0)
         val isDebugBuild = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (isDebugBuild) {
             while (true) {
