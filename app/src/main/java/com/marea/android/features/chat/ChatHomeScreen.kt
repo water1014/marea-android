@@ -225,7 +225,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.Menu, contentDescription = "菜单", tint = Color(0xFF2A2A28), modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Menu, contentDescription = "菜单", tint = Color(0xFF1C1C1C), modifier = Modifier.size(20.dp))
                 }
                 Text(
                     companionName,
@@ -236,7 +236,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     color = Color(0xFF22221F)
                 )
                 androidx.compose.material3.IconButton(onClick = onOpenChatManagement, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.MoreHoriz, contentDescription = "更多", tint = Color(0xFF3C3F44), modifier = Modifier.size(22.dp))
+                    Icon(Icons.Outlined.MoreHoriz, contentDescription = "更多", tint = Color(0xFF3C3C3C), modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -281,7 +281,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 if (draft.isEmpty()) {
                     Text(
                         "Don't leave me on read",
-                        color = Color(0xFFB3B1AB),
+                        color = Color(0xFFB2B2B2),
                         fontSize = 16.sp,
                         fontFamily = MareaSerif
                     )
@@ -292,7 +292,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = androidx.compose.ui.text.TextStyle(
                         fontSize = 16.sp,
-                        color = Color(0xFF1F1F1D),
+                        color = Color(0xFF1A1A1A),
                         fontFamily = MareaSerif,
                         lineHeight = 23.sp
                     ),
@@ -515,7 +515,7 @@ private fun MareaSquareAvatar(uri: String?, name: String, meta: ChatMetaStyle) {
             }.getOrNull()
         }
     }
-    Surface(Modifier.size(size), shape = shape, color = Color(0xFFE9E7E1)) {
+    Surface(Modifier.size(size), shape = shape, color = Color(0xFFECECEC)) {
         if (bitmap != null) {
             Image(
                 bitmap = bitmap!!.asImageBitmap(),
