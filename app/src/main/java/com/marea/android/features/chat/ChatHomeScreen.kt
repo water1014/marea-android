@@ -833,6 +833,7 @@ private fun GlassPill(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
+                    .wrapContentSize(Alignment.TopStart, unbounded = true)
                     .requiredSize(screenW, screenH)
                     .offset(
                         x = with(density) { (-origin.x).toDp() },
