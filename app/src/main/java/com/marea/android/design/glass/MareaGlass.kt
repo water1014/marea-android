@@ -6,6 +6,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +27,16 @@ import com.kyant.backdrop.effects.vibrancy
 
 /** 全局 backdrop 源（由 MareaApp 提供，来自最底层的玻璃底图那一层）。 */
 val LocalMareaBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+/** 全 app 的外观设置（在 app 设置的「外观与主题」里改，影响所有页面）。 */
+var mareaAppBgUri by mutableStateOf<String?>(null)
+var mareaAppTone by mutableStateOf(0)
+val MareaAppTones = listOf("雾白", "淡蓝", "淡粉", "淡灰")
+private val ToneTriples = listOf(
+    Triple(0xFFF3F5F8, 0xFFEDF0F4, 0xFFF7F7F9),
+    Triple(0xFFEAF2FB, 0xFFE2ECF7, 0xFFF2F6FB),
+    Triple(0xFFFBF0F3, 0xFFF7E9EE, 0xFFFCF5F6),
+    Triple(0xFFF2F2F2, 0xFFE8E8E8, 0xFFF6F6F6)
+)
 
 /**
  * 全局液态玻璃底：极淡的冷灰渐变 + 几团柔光。
@@ -30,10 +44,32 @@ val LocalMareaBackdrop = staticCompositionLocalOf<Backdrop?> { null }
  */
 @Composable
 fun MareaGlassWallpaper(modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val bgUri = mareaAppBgUri
+    val bitmap = if (bgUri.isNullOrBlank()) null else androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, bgUri) {
+        value = with(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(android.net.Uri.parse(bgUri))?.use { android.graphics.BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+    }.value
+    val tone = ToneTriples.getOrElse(mareaAppTone) { ToneTriples[0] }
+    if (bitmap != null) {
+        androidx.compose.foundation.Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+        )
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.30f))
+        )
+        return
+    }
     Canvas(modifier.fillMaxSize()) {
         drawRect(
             Brush.verticalGradient(
-                listOf(Color(0xFFF3F5F8), Color(0xFFEDF0F4), Color(0xFFF7F7F9))
+                listOf(Color(tone.first), Color(tone.second), Color(tone.third))
             )
         )
         drawCircle(
