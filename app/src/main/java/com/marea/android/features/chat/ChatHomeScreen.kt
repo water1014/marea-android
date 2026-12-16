@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -235,13 +236,11 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
 
     Box(Modifier.fillMaxSize().imePadding()) {
         ChatWallpaper(chatWallpaper)
-        Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
                 LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal=12.dp),
                     state=listState,
-                    contentPadding = PaddingValues(top = 76.dp, bottom = 10.dp),
+                    contentPadding = PaddingValues(top = 84.dp, bottom = 150.dp),
                     verticalArrangement=Arrangement.spacedBy(2.dp)
                 ) {
                     if (messages.isEmpty()) item {
@@ -280,7 +279,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 }
                 if (messages.isNotEmpty() && !atBottom) {
                     Surface(
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 136.dp)
                             .clip(CircleShape)
                             .clickable { scope.launch { listState.animateScrollToItem(messages.lastIndex) } },
                         shape = CircleShape,
@@ -295,18 +294,18 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                         )
                     }
                 }
-            }
         }
         Column(
-            Modifier.fillMaxWidth()
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .navigationBarsPadding()
                 .background(
                     Brush.verticalGradient(
                         0f to Color.White.copy(alpha = 0f),
-                        0.4f to Color.White.copy(alpha = 0.9f),
-                        1f to Color.White.copy(alpha = 0.98f)
+                        0.35f to Color.White.copy(alpha = 0.42f),
+                        1f to Color.White.copy(alpha = 0.72f)
                     )
                 )
-                .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 8.dp)
+                .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)
         ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)) {
                 if (draft.isEmpty()) {
@@ -423,7 +422,6 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     }
                 }
             }
-        }
         }
     }
     selectedMessage?.let { message ->
