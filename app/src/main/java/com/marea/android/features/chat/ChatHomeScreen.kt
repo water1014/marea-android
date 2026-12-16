@@ -776,7 +776,7 @@ private fun MareaChatImage(uri: String) {
 }
 
 @Composable
-private fun TopPillIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun TopPillIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Box(
         Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
