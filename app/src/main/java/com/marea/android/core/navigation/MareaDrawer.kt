@@ -105,8 +105,8 @@ private fun CompanionProfile(
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy((-14).dp), verticalAlignment = Alignment.CenterVertically) {
-            ProfileAvatar(leftAvatarUri, Color(0xFFE7E2DF), onLeftAvatarClick)
-            ProfileAvatar(rightAvatarUri, Color(0xFFD8DDE0), onRightAvatarClick)
+            ProfileAvatar(leftAvatarUri, Color(0xFFE6E6E6), onLeftAvatarClick)
+            ProfileAvatar(rightAvatarUri, Color(0xFFDCDCDC), onRightAvatarClick)
         }
         Spacer(Modifier.height(10.dp))
         Row(
@@ -160,7 +160,7 @@ private fun ProfileAvatar(uriString: String?, tint: Color, onClick: () -> Unit) 
     }
     Box(
         modifier = Modifier.size(58.dp).clip(CircleShape)
-            .background(Brush.linearGradient(listOf(Color.White, tint, Color(0xFFF4F2F0))))
+            .background(Brush.linearGradient(listOf(Color.White, tint, Color(0xFFF4F4F4))))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -217,7 +217,7 @@ private fun DrawerItem(destination: MareaDestination, selected: Boolean, onClick
                 fontSize = 14.sp,
                 letterSpacing = 1.1.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) MareaColors.PrimaryText else Color(0xFF716F68),
+                color = if (selected) MareaColors.PrimaryText else Color(0xFF707070),
                 maxLines = 1
             )
             Spacer(Modifier.width(8.dp))
