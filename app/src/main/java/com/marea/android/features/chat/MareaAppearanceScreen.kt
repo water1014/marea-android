@@ -21,19 +21,19 @@ import com.marea.android.design.theme.MareaSerif
 fun MareaAppearanceScreen() {
     Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 22.dp)) {
         Spacer(Modifier.height(22.dp))
-        Text("APP WIDE", fontSize = 9.sp, letterSpacing = 1.8.sp, color = Color(0xFF9C9A94))
+        Text("APP WIDE", fontSize = 9.sp, letterSpacing = 1.8.sp, color = Color(0xFF9A9A9A))
         Spacer(Modifier.height(14.dp))
         InfoRow("全局配色", "默认（黑白）")
-        HorizontalDivider(color = Color(0xFFEDEBE5))
+        HorizontalDivider(color = Color(0xFFEDEDED))
         InfoRow("字体", "衬线 \u00B7 Noto Serif")
-        HorizontalDivider(color = Color(0xFFEDEBE5))
+        HorizontalDivider(color = Color(0xFFEDEDED))
         InfoRow("深色模式", "尚未支持")
         Spacer(Modifier.height(22.dp))
         Text(
             "\u804A\u5929\u6C14\u6CE1\u3001\u5934\u50CF\u8FD9\u4E9B\u6539\u5728\u804A\u5929\u7684\u300C\u66F4\u591A\u300D\u91CC\u6539\u3002",
             fontSize = 12.sp,
             lineHeight = 20.sp,
-            color = Color(0xFFB3B1AB)
+            color = Color(0xFFB2B2B2)
         )
     }
 }
@@ -41,8 +41,8 @@ fun MareaAppearanceScreen() {
 @Composable
 private fun InfoRow(title: String, detail: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-        Text(title, fontSize = 15.sp, fontFamily = MareaSerif, color = Color(0xFF1F1F1D))
+        Text(title, fontSize = 15.sp, fontFamily = MareaSerif, color = Color(0xFF1A1A1A))
         Spacer(Modifier.weight(1f))
-        Text(detail, fontSize = 12.sp, color = Color(0xFF9C9A94))
+        Text(detail, fontSize = 12.sp, color = Color(0xFF9A9A9A))
     }
 }
