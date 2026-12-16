@@ -122,6 +122,9 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
     val myName = profile.getString("left_name", null)?.ifBlank { "我" } ?: "我"
     val partnerName = profile.getString("right_name", null)?.ifBlank { "对方" } ?: "对方"
     val myAvatar = profile.getString("left_avatar", null)
+    val partnerAvatar = profile.getString("right_avatar", null)
+    var editingMoment by remember { mutableStateOf<Moment?>(null) }
+    var viewerImage by remember { mutableStateOf<String?>(null) }
 
     var showSearch by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -152,7 +155,7 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
             Spacer(Modifier.weight(1f))
             MoCircleButton(Icons.Outlined.Search) { showSearch = !showSearch; if (!showSearch) query = "" }
             Spacer(Modifier.width(10.dp))
-            MoCircleButton(Icons.Outlined.Add) { showComposer = true }
+            MoCircleButton(Icons.Outlined.Add) { editingMoment = null; showComposer = true }
         }
 
         LazyColumn(
@@ -196,7 +199,7 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
                 Row(
                     Modifier.fillMaxWidth().height(52.dp)
                         .mareaGlass(RoundedCornerShape(18.dp))
-                        .clickable { showComposer = true }
+                        .clickable { editingMoment = null; showComposer = true }
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -227,10 +230,11 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
                     ).padding(vertical = 14.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        MoAvatar(context, myAvatar, myName, 42)
+                        val isPartner = moment.author == "partner"
+                        MoAvatar(context, if (isPartner) partnerAvatar else myAvatar, if (isPartner) partnerName else myName, 42)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(myName, color = MoInk, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(if (isPartner) partnerName else myName, color = MoInk, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             if (moment.pinned) {
                                 Text("置顶", color = MoMuted, fontSize = 10.sp)
                             }
@@ -248,7 +252,8 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
                             Image(
                                 bitmap.asImageBitmap(),
                                 contentDescription = null,
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(14.dp)),
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp).clip(RoundedCornerShape(14.dp))
+                                    .clickable { viewerImage = moment.imageUri },
                                 contentScale = ContentScale.Crop
                             )
                         }
@@ -336,12 +341,20 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
         }
     }
 
+    viewerImage?.let { uri -> MomentImageViewer(uri) { viewerImage = null } }
+
     if (showComposer) {
         MomentComposer(
-            onDismiss = { showComposer = false },
-            onPublish = { text, image ->
-                MareaMomentsStore.publish(context, text, image)
+            initial = editingMoment,
+            myName = myName,
+            partnerName = partnerName,
+            onDismiss = { showComposer = false; editingMoment = null },
+            onPublish = { text, image, author ->
+                val target = editingMoment
+                if (target == null) MareaMomentsStore.publish(context, text, image, author)
+                else MareaMomentsStore.update(context, target.id, text, image, author)
                 showComposer = false
+                editingMoment = null
             }
         )
     }
@@ -359,6 +372,11 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
             },
             dismissButton = {
                 Row {
+                    TextButton(onClick = {
+                        editingMoment = moment
+                        showComposer = true
+                        menuFor = null
+                    }) { Text("编辑", color = MoInk) }
                     TextButton(onClick = {
                         MareaMomentsStore.remove(context, moment.id)
                         menuFor = null
@@ -433,10 +451,11 @@ private fun MoAction(icon: androidx.compose.ui.graphics.vector.ImageVector, coun
 }
 
 @Composable
-private fun MomentComposer(onDismiss: () -> Unit, onPublish: (String, String?) -> Unit) {
+private fun MomentComposer(initial: Moment?, myName: String, partnerName: String, onDismiss: () -> Unit, onPublish: (String, String?, String) -> Unit) {
     val context = LocalContext.current
-    var text by remember { mutableStateOf("") }
-    var image by remember { mutableStateOf<String?>(null) }
+    var text by remember { mutableStateOf(initial?.text ?: "") }
+    var image by remember { mutableStateOf<String?>(initial?.imageUri) }
+    var author by remember { mutableStateOf(initial?.author ?: "me") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -445,7 +464,7 @@ private fun MomentComposer(onDismiss: () -> Unit, onPublish: (String, String?) -
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("新动态", color = MoInk, fontFamily = FontFamily.Serif) },
+        title = { Text(if (initial == null) "新动态" else "编辑动态", color = MoInk, fontFamily = FontFamily.Serif) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 OutlinedTextField(
@@ -455,6 +474,18 @@ private fun MomentComposer(onDismiss: () -> Unit, onPublish: (String, String?) -
                     placeholder = { Text("分享新鲜事…") },
                     shape = RoundedCornerShape(12.dp)
                 )
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("me" to myName, "partner" to partnerName).forEach { (key, label) ->
+                        val active = author == key
+                        Box(
+                            Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(10.dp))
+                                .background(if (active) MoInk else Color(0xFFF2F2F2))
+                                .clickable { author = key },
+                            contentAlignment = Alignment.Center
+                        ) { Text(label, color = if (active) Color.White else MoInk, fontSize = 12.sp) }
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { picker.launch(arrayOf("image/*")) }) {
@@ -477,10 +508,33 @@ private fun MomentComposer(onDismiss: () -> Unit, onPublish: (String, String?) -
         },
         confirmButton = {
             TextButton(
-                onClick = { if (text.isNotBlank() || image != null) onPublish(text.trim(), image) }
-            ) { Text("发布", color = MoInk) }
+                onClick = { if (text.isNotBlank() || image != null) onPublish(text.trim(), image, author) }
+            ) { Text(if (initial == null) "发布" else "保存", color = MoInk) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消", color = MoMuted) } },
         containerColor = Color.White
     )
+}
+@Composable
+private fun MomentImageViewer(uri: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val bitmap = rememberBitmap(context, uri)
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black).clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center
+        ) {
+            if (bitmap != null) {
+                Image(
+                    bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentScale = ContentScale.Fit
+                )
+            }
+        }
+    }
 }
