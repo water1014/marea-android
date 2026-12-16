@@ -65,8 +65,8 @@ fun mareaVersionName(context: Context): String =
 
 private val ClInk = Color(0xFF1A1A1A)
 private val ClMuted = Color(0xFF8C8C8C)
-private val ClBg = Color(0xFFF6F5F2)
-private val ClCard = Color(0xFFFDFDFC)
+private val ClBg = Color(0xFFF4F4F4)
+private val ClCard = Color(0xFFFFFFFF)
 
 @Composable
 fun MareaChangelogScreen(onBack: () -> Unit = {}) {
@@ -104,7 +104,7 @@ fun MareaChangelogScreen(onBack: () -> Unit = {}) {
                         )
                         if (release.version == current) {
                             Spacer(Modifier.width(8.dp))
-                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFF0EEE9)) {
+                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFF0F0F0)) {
                                 Text(
                                     "当前",
                                     color = Color(0xFF6E6C66),
