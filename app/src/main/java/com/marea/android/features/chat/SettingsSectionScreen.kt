@@ -85,11 +85,10 @@ fun SettingsSectionScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)
         ) {
             Spacer(Modifier.height(6.dp))
-            SettingsCardBox {
+            if (destination == MareaDestination.SETTINGS_APPEARANCE) {
+                AppAppearanceSection()
+            } else SettingsCardBox {
                 when (destination) {
-                    MareaDestination.SETTINGS_APPEARANCE -> {
-                        SectionRow("聊天壁纸") { onNavigate(MareaDestination.CHAT_MANAGEMENT) }
-                    }
                     MareaDestination.SETTINGS_CHAT -> {
                         SectionRow("聊天管理") { onNavigate(MareaDestination.CHAT_MANAGEMENT) }
                         SettingsCardDivider()
