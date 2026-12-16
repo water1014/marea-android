@@ -176,6 +176,12 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(48.dp))
         }
+        Text(
+            "当前：" + config.provider.label + " · " + config.model.ifBlank { "未选模型" },
+            color = Muted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
         Text("服务商", color = Muted, fontSize = 12.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
