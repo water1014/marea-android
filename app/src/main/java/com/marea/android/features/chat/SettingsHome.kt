@@ -60,7 +60,7 @@ import kotlinx.coroutines.withContext
 
 private val StInk = Color(0xFF1A1A1A)
 private val StMuted = Color(0xFF8C8C8C)
-private val StBackground = Color(0xFFF4F4F4)
+private val StBackground = Color(0xFFFFFFFF)
 private val StCardBg = Color(0xFFFFFFFF)
 private val StIconBg = Color(0xFFF0F0F0)
 private val StIconTint = Color(0xFF45443F)
@@ -151,7 +151,8 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         color = StCardBg,
-        shadowElevation = 1.dp
+        shadowElevation = 1.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0F0F0))
     ) {
         Column(content = content)
     }
@@ -184,7 +185,8 @@ private fun SettingsProfileCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = StCardBg,
-        shadowElevation = 1.dp
+        shadowElevation = 1.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0F0F0))
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onEditClick).padding(horizontal = 16.dp, vertical = 16.dp),
