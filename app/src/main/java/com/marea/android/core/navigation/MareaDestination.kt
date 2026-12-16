@@ -24,6 +24,7 @@ enum class MareaDestination(val title: String, val subtitle: String) {
     STUDIO("Studio", "Themes, CSS styling and live preview"),
     CONSOLE("Console", "Models, APIs and connected tools"),
     CHAT_STYLE("Chat style", "Bubbles, avatars and typography"),
+    CHANGELOG("Changelog", "What changed in this version"),
 }
 
 val MareaDestination.cnTitle: String
@@ -51,4 +52,5 @@ val MareaDestination.cnTitle: String
         MareaDestination.STUDIO -> "美化"
         MareaDestination.CONSOLE -> "控制台"
         MareaDestination.CHAT_STYLE -> "聊天样式"
+        MareaDestination.CHANGELOG -> "更新说明"
     }
