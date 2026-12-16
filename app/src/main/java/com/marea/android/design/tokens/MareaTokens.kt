@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 object MareaColors {
-    val Background = Color(0xFFF5F5F5)
+    val Background = Color(0xFFFFFFFF)
     val Surface = Color(0xFFFFFFFF)
     val PrimaryText = Color(0xFF1C1C1C)
     val SecondaryText = Color(0xFF8E8E8E)
