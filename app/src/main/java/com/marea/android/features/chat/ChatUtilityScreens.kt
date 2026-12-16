@@ -203,7 +203,7 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
                         status = ""
                     },
                     shape = RoundedCornerShape(10.dp),
-                    color = if (active) Ink else Color(0xFFF3F3F1)
+                    color = if (active) Ink else Color(0xFFF2F2F2)
                 ) {
                     Text(
                         provider.label,
