@@ -198,14 +198,21 @@ object MareaChatOptions {
         private set
     var replyMode by mutableStateOf(0)    // 0 整段一气泡，1 分句多气泡
         private set
+    var bubbleMaterial by mutableStateOf(0) // 0 实色，1 液态玻璃，2 磨砂，3 线框
+        private set
     fun load(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         bubbleMode = prefs.getInt("chat_bubble_mode", 0)
         replyMode = prefs.getInt("chat_reply_mode", 0)
+        bubbleMaterial = prefs.getInt("chat_bubble_material", 0)
     }
     fun setBubbleMode(context: Context, value: Int) {
         bubbleMode = value
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("chat_bubble_mode", value).apply()
+    }
+    fun setBubbleMaterial(context: Context, value: Int) {
+        bubbleMaterial = value
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("chat_bubble_material", value).apply()
     }
     fun setReplyMode(context: Context, value: Int) {
         replyMode = value
