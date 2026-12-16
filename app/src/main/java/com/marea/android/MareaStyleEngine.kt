@@ -19,14 +19,14 @@ data class MareaBubbleStyle(
 data class MareaStyles(
     val userBubble: MareaBubbleStyle = MareaBubbleStyle(
         background = Color(0xFFE5E9E7),
-        foreground = Color(0xFF343431),
+        foreground = Color(0xFF1C1C1C),
         radius = 20f,
         horizontalPadding = 16f,
         verticalPadding = 13f
     ),
     val assistantBubble: MareaBubbleStyle = MareaBubbleStyle(
         background = Color.White,
-        foreground = Color(0xFF343431),
+        foreground = Color(0xFF1C1C1C),
         radius = 20f,
         horizontalPadding = 16f,
         verticalPadding = 13f
@@ -37,14 +37,14 @@ object MareaStyleParser {
     val defaultSource = """
 .message-assistant {
     background: #FFFFFF;
-    color: #343431;
+    color: #1C1C1C;
     border-radius: 22px;
     padding: 13px 16px;
 }
 
 .message-user {
     background: #E5E9E7;
-    color: #343431;
+    color: #1C1C1C;
     border-radius: 22px;
     padding: 13px 16px;
 }
