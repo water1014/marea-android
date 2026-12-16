@@ -1,4 +1,6 @@
 package com.marea.android
+
+import android.content.Context
 import com.marea.android.design.glass.MareaGlassWallpaper
 import com.marea.android.design.glass.mareaAppBgUri
 import com.marea.android.design.glass.mareaAppTone
