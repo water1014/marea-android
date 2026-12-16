@@ -4,16 +4,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 object MareaColors {
-    val Background = Color(0xFFF7F7F5)
+    val Background = Color(0xFFF5F5F5)
     val Surface = Color(0xFFFFFFFF)
-    val PrimaryText = Color(0xFF343431)
-    val SecondaryText = Color(0xFF92918B)
-    val Divider = Color(0xFFE9E7E1)
-    val Accent = Color(0xFF71858B)
+    val PrimaryText = Color(0xFF1C1C1C)
+    val SecondaryText = Color(0xFF8E8E8E)
+    val Divider = Color(0xFFECECEC)
+    val Accent = Color(0xFF5A5A5A)
     val DrawerScrim = Color(0x1F000000)
     val Sidebar = Color(0xF7FFFFFF)
-    val SectionLabel = Color(0xFF9A9993)
-    val SelectedNavigation = Color(0xFFEFEFED)
+    val SectionLabel = Color(0xFF9A9A9A)
+    val SelectedNavigation = Color(0xFFEFEFEF)
 }
 
 object MareaDimensions {
