@@ -682,6 +682,10 @@ private fun formatChatStamp(at: Long): String {
 
 @Composable
 private fun MareaReasoning(message: ChatMessage) {
+    val showReasoning = LocalContext.current
+        .getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE)
+        .getBoolean("chat_show_reasoning", true)
+    if (!showReasoning) return
     val text = message.reasoning
     if (text.isNullOrBlank()) return
     var expanded by remember(message.id) { mutableStateOf(false) }
