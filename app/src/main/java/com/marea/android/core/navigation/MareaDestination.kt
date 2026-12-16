@@ -30,7 +30,7 @@ enum class MareaDestination(val title: String, val subtitle: String) {
 val MareaDestination.cnTitle: String
     get() = when (this) {
         MareaDestination.CHAT -> "聊天"
-        MareaDestination.CHAT_MANAGEMENT -> "聊天管理"
+        MareaDestination.CHAT_MANAGEMENT -> "聊天设置"
         MareaDestination.CHAT_MODEL_SETTINGS -> "聊天模型"
         MareaDestination.SETTINGS -> "设置"
         MareaDestination.SETTINGS_PROFILE -> "个人资料"
