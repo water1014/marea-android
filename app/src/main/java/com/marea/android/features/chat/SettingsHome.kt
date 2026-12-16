@@ -60,9 +60,9 @@ import kotlinx.coroutines.withContext
 
 private val StInk = Color(0xFF1A1A1A)
 private val StMuted = Color(0xFF8C8C8C)
-private val StBackground = Color(0xFFF6F5F2)
-private val StCardBg = Color(0xFFFDFDFC)
-private val StIconBg = Color(0xFFF1EFEA)
+private val StBackground = Color(0xFFF4F4F4)
+private val StCardBg = Color(0xFFFFFFFF)
+private val StIconBg = Color(0xFFF0F0F0)
 private val StIconTint = Color(0xFF45443F)
 private val StChevron = Color(0xFFB6B4AE)
 private val StGroup = Color(0xFF9A9892)
@@ -161,7 +161,7 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
 private fun SettingsDivider() {
     Box(
         Modifier.fillMaxWidth().padding(start = 56.dp, end = 14.dp).height(1.dp)
-            .background(Color(0xFFF0EEE9))
+            .background(Color(0xFFF0F0F0))
     )
 }
 
