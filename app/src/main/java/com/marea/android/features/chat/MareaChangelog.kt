@@ -65,7 +65,7 @@ fun mareaVersionName(context: Context): String =
 
 private val ClInk = Color(0xFF1A1A1A)
 private val ClMuted = Color(0xFF8C8C8C)
-private val ClBg = Color(0xFFF4F4F4)
+private val ClBg = Color(0xFFFFFFFF)
 private val ClCard = Color(0xFFFFFFFF)
 
 @Composable
@@ -92,7 +92,8 @@ fun MareaChangelogScreen(onBack: () -> Unit = {}) {
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
                 color = ClCard,
-                shadowElevation = 1.dp
+                shadowElevation = 1.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0F0F0))
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
