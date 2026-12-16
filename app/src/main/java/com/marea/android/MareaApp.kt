@@ -7,6 +7,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -18,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
@@ -32,6 +35,7 @@ import com.marea.android.core.preview.MareaLivePreview
 import com.marea.android.features.chat.MareaChatStyleStore
 import com.marea.android.core.navigation.MareaDrawer
 import com.marea.android.core.navigation.MareaNavigationState
+import com.marea.android.core.navigation.MareaFloatingDock
 import com.marea.android.core.ui.MareaPageHost
 import com.marea.android.design.theme.MareaTheme
 import com.marea.android.design.tokens.MareaColors
@@ -150,7 +154,15 @@ fun MareaApp() {
                     }
                 }
             ) { padding ->
+                val dockDestinations = setOf(
+                    MareaDestination.MOMENTS, MareaDestination.DIARY, MareaDestination.CALENDAR,
+                    MareaDestination.LIBRARY, MareaDestination.ARCHIVE, MareaDestination.STUDY,
+                    MareaDestination.GALLERY, MareaDestination.STUDIO, MareaDestination.CONSOLE,
+                    MareaDestination.SETTINGS
+                )
+                val showDock = navigation.currentDestination in dockDestinations
                 Box(Modifier.padding(padding)) {
+                    Box(Modifier.fillMaxSize().padding(bottom = if (showDock) 76.dp else 0.dp)) {
                     MareaPageHost(
                         navigation.currentDestination,
                         onChatBack = { if (navigation.canGoBack) navigation.goBack() else scope.launch { drawerState.open() } },
@@ -173,6 +185,18 @@ fun MareaApp() {
                             if (navigation.canGoBack) navigation.goBack() else navigation.navigateTo(MareaDestination.SETTINGS)
                         }
                     )
+                    }
+                    if (showDock) {
+                        Box(
+                            Modifier.align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(bottom = 12.dp)
+                        ) {
+                            MareaFloatingDock(navigation.currentDestination) { dest ->
+                                navigation.navigateTo(dest)
+                            }
+                        }
+                    }
                 }
             }
         }
