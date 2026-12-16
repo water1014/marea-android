@@ -126,6 +126,8 @@ fun MareaApp() {
         )
     }
     MareaTheme {
+      Box(Modifier.fillMaxSize()) {
+        com.marea.android.design.glass.MareaGlassWallpaper()
         ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = true,
@@ -152,7 +154,7 @@ fun MareaApp() {
             }
         ) {
             Scaffold(
-                containerColor = MareaColors.Background,
+                containerColor = Color.Transparent,
                 topBar = {
                     if (navigation.currentDestination !in setOf(MareaDestination.CHAT, MareaDestination.CHAT_MANAGEMENT, MareaDestination.CHAT_STYLE, MareaDestination.CHAT_MODEL_SETTINGS, MareaDestination.SETTINGS_APPEARANCE, MareaDestination.SETTINGS_CHAT, MareaDestination.SETTINGS_MEMORY, MareaDestination.SETTINGS_CONNECTIONS, MareaDestination.SETTINGS_NOTIFICATIONS, MareaDestination.SETTINGS_PRIVACY, MareaDestination.SETTINGS_STORAGE, MareaDestination.SETTINGS_ABOUT, MareaDestination.SETTINGS_PROFILE, MareaDestination.CHANGELOG)) {
                         CenterAlignedTopAppBar(
@@ -211,5 +213,6 @@ fun MareaApp() {
             }
         }
 
+        }
     }
 }
