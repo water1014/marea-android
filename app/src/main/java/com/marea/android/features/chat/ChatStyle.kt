@@ -190,3 +190,25 @@ object MareaChatStyleStore {
         style = MareaChatStyleParser.parse(text)
     }
 }
+
+/** 聊天的显示方式（有/无气泡、整段/分句），全局限时状态 + 本地保存，改完立刻生效。 */
+object MareaChatOptions {
+    private const val PREFS = "marea_gpt_chat"
+    var bubbleMode by mutableStateOf(0)   // 0 有气泡，1 无气泡
+        private set
+    var replyMode by mutableStateOf(0)    // 0 整段一气泡，1 分句多气泡
+        private set
+    fun load(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        bubbleMode = prefs.getInt("chat_bubble_mode", 0)
+        replyMode = prefs.getInt("chat_reply_mode", 0)
+    }
+    fun setBubbleMode(context: Context, value: Int) {
+        bubbleMode = value
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("chat_bubble_mode", value).apply()
+    }
+    fun setReplyMode(context: Context, value: Int) {
+        replyMode = value
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("chat_reply_mode", value).apply()
+    }
+}
