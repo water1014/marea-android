@@ -37,9 +37,9 @@ import com.marea.android.design.theme.MareaSerif
 import kotlin.math.abs
 
 private val MemCream = Color(0xFFFFFFFF)
-private val MemInk = Color(0xFF2A2926)
-private val MemMuted = Color(0xFF9C9A96)
-private val MemLine = Color(0xFFE8E8E6)
+private val MemInk = Color(0xFF1C1C1C)
+private val MemMuted = Color(0xFF969696)
+private val MemLine = Color(0xFFE8E8E8)
 
 @Composable
 fun MareaMemoryScreen(onBack: () -> Unit = {}) {
@@ -62,9 +62,9 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                 },
                 shape = RoundedCornerShape(22.dp),
                 color = when (index) {
-                    0 -> Color(0xFFF2F2F0)
-                    1 -> Color(0xFFEAEAE8)
-                    else -> Color(0xFFF4F4F2)
+                    0 -> Color(0xFFF2F2F2)
+                    1 -> Color(0xFFEAEAEA)
+                    else -> Color(0xFFF4F4F4)
                 }
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -72,7 +72,7 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                         "OUR MOMENTS",
                         fontSize = 10.sp,
                         letterSpacing = 2.4.sp,
-                        color = Color(0xFF8C877D)
+                        color = Color(0xFF8A8A8A)
                     )
                 }
             }
@@ -96,7 +96,7 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                 val stroke = 7.dp.toPx()
                 val inset = stroke / 2f
                 drawArc(
-                    color = Color(0xFFDCD6C8),
+                    color = Color(0xFFD8D8D8),
                     startAngle = -90f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -105,7 +105,7 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                     style = Stroke(width = stroke, cap = StrokeCap.Round)
                 )
                 drawArc(
-                    color = Color(0xFFB9AE96),
+                    color = Color(0xFFB8B8B8),
                     startAngle = -90f,
                     sweepAngle = 8f,
                     useCenter = false,
@@ -138,7 +138,7 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                     Modifier.fillMaxWidth().height(48.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(label, fontSize = 14.sp, fontFamily = MareaSerif, color = Color(0xFF7C776C))
+                    Text(label, fontSize = 14.sp, fontFamily = MareaSerif, color = Color(0xFF7A7A7A))
                     Spacer(Modifier.weight(1f))
                     Text(
                         if (date.isBlank()) "\u2014" else date,
@@ -154,7 +154,7 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                 "\u8FD8\u6CA1\u6709\u8BB0\u5FC6\u3002\u804A\u5929\u91CC\u91CD\u8981\u7684\u4E1C\u897F\u4F1A\u5148\u6536\u5728\u8FD9\u91CC\u3002",
                 fontSize = 12.sp,
                 lineHeight = 20.sp,
-                color = Color(0xFFB3AEA2)
+                color = Color(0xFFB0B0B0)
             )
         }
     }
