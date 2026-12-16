@@ -40,6 +40,7 @@ fun MareaPageHost(destination: MareaDestination, onChatBack: () -> Unit = {}, on
             MareaDestination.CHAT_STYLE -> MareaStudioScreen(onBack = onChatBack)
             MareaDestination.ARCHIVE -> MareaMemoryScreen(onBack = onChatBack)
             MareaDestination.ARCHIVE -> MareaMemoryScreen(onBack = onChatBack)
+            MareaDestination.CHANGELOG -> com.marea.android.features.chat.MareaChangelogScreen(onBack = onChatBack)
             else -> Box(Modifier.fillMaxSize())
         }
     }
