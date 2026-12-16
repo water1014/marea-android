@@ -1,4 +1,5 @@
 package com.marea.android.features.chat
+import com.marea.android.design.glass.mareaGlass
 
 import android.content.Context
 import androidx.compose.foundation.background
@@ -65,7 +66,7 @@ fun mareaVersionName(context: Context): String =
 
 private val ClInk = Color(0xFF1A1A1A)
 private val ClMuted = Color(0xFF8C8C8C)
-private val ClBg = Color(0xFFFFFFFF)
+private val ClBg = Color.Transparent
 private val ClCard = Color(0xFFFFFFFF)
 
 @Composable
@@ -88,12 +89,8 @@ fun MareaChangelogScreen(onBack: () -> Unit = {}) {
         }
         Spacer(Modifier.height(6.dp))
         MareaChangelog.releases.forEach { release ->
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                color = ClCard,
-                shadowElevation = 1.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0F0F0))
+            Box(
+                modifier = Modifier.fillMaxWidth().mareaGlass(RoundedCornerShape(18.dp))
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
