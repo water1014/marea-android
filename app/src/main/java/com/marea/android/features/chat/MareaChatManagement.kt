@@ -1,4 +1,5 @@
 package com.marea.android.features.chat
+import com.marea.android.design.glass.mareaGlass
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -94,7 +95,7 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
         runCatching { JSONArray(prefs.getString("messages", "[]") ?: "[]").length() }.getOrDefault(0)
     }
 
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -209,15 +210,10 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
 
 @Composable
 private fun MgCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-        shadowElevation = 1.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0F0F0))
-    ) {
-        Column(content = content)
-    }
+    Column(
+        modifier = Modifier.fillMaxWidth().mareaGlass(RoundedCornerShape(18.dp)),
+        content = content
+    )
 }
 
 @Composable
