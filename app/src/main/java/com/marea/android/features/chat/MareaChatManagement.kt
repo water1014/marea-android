@@ -21,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -57,6 +59,8 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
     var pin by remember { mutableStateOf(prefs.getBoolean("chat_pin", false)) }
     var showReasoning by remember { mutableStateOf(prefs.getBoolean("chat_show_reasoning", true)) }
 
+    var showSearch by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     var showClearConfirm by remember { mutableStateOf(false) }
     var exportStatus by remember { mutableStateOf("") }
 
@@ -165,6 +169,12 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
             MgGroupLabel("聊天记录")
             MgCard {
                 MgRow(
+                    title = "查找聊天内容",
+                    detail = "按关键词搜本机消息",
+                    onClick = { showSearch = true }
+                )
+                MgDivider()
+                MgRow(
                     title = "消息记录",
                     detail = "$messageCount 条消息保存在本机",
                     showArrow = false
@@ -184,6 +194,51 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (showSearch) {
+        val all = remember { runCatching {
+            val array = JSONArray(prefs.getString("messages", "[]") ?: "[]")
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.getJSONObject(i)
+                    val text = item.optString("text")
+                    if (text.isNotBlank()) add(Triple(text, item.optBoolean("fromUser"), item.optLong("at", 0L)))
+                }
+            }
+        }.getOrDefault(emptyList()) }
+        val hits = if (query.isBlank()) emptyList() else all.filter { it.first.contains(query.trim(), ignoreCase = true) }.take(30)
+        AlertDialog(
+            onDismissRequest = { showSearch = false },
+            title = { Text("查找聊天内容", color = MgInk, fontFamily = FontFamily.Serif) },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        query,
+                        { query = it },
+                        Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("输入关键词") },
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        when {
+                            query.isBlank() -> Text("输入关键词开始搜", color = MgMuted, fontSize = 12.sp)
+                            hits.isEmpty() -> Text("没有找到", color = MgMuted, fontSize = 12.sp)
+                            else -> hits.forEach { (text, fromUser, _) ->
+                                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                                    Text(if (fromUser) "我" else "对话对象", color = MgMuted, fontSize = 10.sp)
+                                    Text(text, color = MgInk, fontSize = 13.sp, maxLines = 2)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSearch = false }) { Text("关闭", color = MgInk) } },
+            containerColor = Color.White
+        )
     }
 
     if (showClearConfirm) {
