@@ -1,6 +1,16 @@
 package com.marea.android.features.chat
 
 import android.content.Context
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.PathEffect
@@ -95,6 +105,14 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     val userAvatar = profile.getString("left_avatar", null)
     val userName = profile.getString("left_name", null)?.ifBlank { "You" } ?: "You"
     var chatWallpaper by remember { mutableStateOf(preferences.getString("chat_wallpaper_uri", null)) }
+    val wallpaperBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, chatWallpaper) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                if (chatWallpaper.isNullOrBlank()) null
+                else context.contentResolver.openInputStream(Uri.parse(chatWallpaper))?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+    }
     val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -301,8 +319,8 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 .background(
                     Brush.verticalGradient(
                         0f to Color.White.copy(alpha = 0f),
-                        0.35f to Color.White.copy(alpha = 0.42f),
-                        1f to Color.White.copy(alpha = 0.72f)
+                        0.35f to Color.White.copy(alpha = 0.28f),
+                        1f to Color.White.copy(alpha = 0.58f)
                     )
                 )
                 .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)
@@ -366,12 +384,10 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.weight(1f).clickable { onOpenChatManagement() },
+                GlassPill(
+                    wallpaper = wallpaperBitmap,
                     shape = RoundedCornerShape(28.dp),
-                    color = Color.White.copy(alpha = 0.34f),
-                    shadowElevation = 8.dp,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.62f))
+                    modifier = Modifier.weight(1f).clickable { onOpenChatManagement() }
                 ) {
                     Row(
                         Modifier.padding(start = 7.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
@@ -405,11 +421,9 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = Color.White.copy(alpha = 0.34f),
-                    shadowElevation = 8.dp,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.62f))
+                GlassPill(
+                    wallpaper = wallpaperBitmap,
+                    shape = RoundedCornerShape(28.dp)
                 ) {
                     Row(
                         Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -781,5 +795,61 @@ private fun TopPillIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, l
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = label, tint = Color(0xFF3C3C3C), modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun GlassPill(
+    wallpaper: android.graphics.Bitmap?,
+    shape: RoundedCornerShape,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    var origin by remember { mutableStateOf(IntOffset.Zero) }
+    val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val screenW = configuration.screenWidthDp.dp
+    val screenH = configuration.screenHeightDp.dp
+    val canBlur = Build.VERSION.SDK_INT >= 31
+    Box(
+        modifier
+            .onGloballyPositioned {
+                origin = IntOffset(it.positionInRoot().x.toInt(), it.positionInRoot().y.toInt())
+            }
+            .shadow(8.dp, shape, clip = false)
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.22f))
+                ),
+                shape
+            )
+    ) {
+        if (wallpaper != null) {
+            Image(
+                bitmap = wallpaper.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .requiredSize(screenW, screenH)
+                    .offset(
+                        x = with(density) { (-origin.x).toDp() },
+                        y = with(density) { (-origin.y).toDp() }
+                    )
+                    .then(
+                        if (canBlur) Modifier.graphicsLayer { renderEffect = BlurEffect(26f, 26f) } else Modifier
+                    )
+            )
+        }
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.04f))
+                )
+            )
+        )
+        content()
     }
 }
