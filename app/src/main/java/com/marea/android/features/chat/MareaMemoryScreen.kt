@@ -64,7 +64,7 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                 color = when (index) {
                     0 -> Color(0xFFF2F2F2)
                     1 -> Color(0xFFEAEAEA)
-                    else -> Color(0xFFF4F4F4)
+                    else -> Color(0xFFFFFFFF)
                 }
             ) {
                 Box(contentAlignment = Alignment.Center) {
