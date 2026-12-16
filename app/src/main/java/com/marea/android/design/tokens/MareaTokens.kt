@@ -11,7 +11,7 @@ object MareaColors {
     val Divider = Color(0xFFECECEC)
     val Accent = Color(0xFF5A5A5A)
     val DrawerScrim = Color(0x1F000000)
-    val Sidebar = Color(0xF7FFFFFF)
+    val Sidebar = Color(0xCCFFFFFF)
     val SectionLabel = Color(0xFF9A9A9A)
     val SelectedNavigation = Color(0xFFEFEFEF)
 }
