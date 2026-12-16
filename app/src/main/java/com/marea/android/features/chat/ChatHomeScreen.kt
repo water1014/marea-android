@@ -259,8 +259,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     if (messages.isEmpty()) item {
                         Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
-                                "还没有话。
-说一句，我在。",
+                                "还没有话。\n说一句，我在。",
                                 color = Color(0xFF9A9A9A),
                                 fontSize = 14.sp,
                                 lineHeight = 22.sp,
