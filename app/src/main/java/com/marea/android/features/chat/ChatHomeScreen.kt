@@ -18,6 +18,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -107,6 +109,13 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     var isSending by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val atBottom by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()
+            last == null || last.index >= info.totalItemsCount - 2
+        }
+    }
 
     fun saveMessages() {
         val array = JSONArray()
@@ -247,7 +256,25 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     state=listState,
                     verticalArrangement=Arrangement.spacedBy(2.dp)
                 ) {
-                    items(messages, key={it.id}) { message -> MareaMessageBlock(
+                    if (messages.isEmpty()) item {
+                        Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                "还没有话。
+说一句，我在。",
+                                color = Color(0xFF9A9A9A),
+                                fontSize = 14.sp,
+                                lineHeight = 22.sp,
+                                fontFamily = MareaSerif,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                    itemsIndexed(messages, key = { _, it -> it.id }) { index, message ->
+                        val prevAt = messages.getOrNull(index - 1)?.at ?: 0L
+                        if (message.at > 0 && (prevAt <= 0 || dayKeyOf(prevAt) != dayKeyOf(message.at))) {
+                            DayDivider(message.at)
+                        }
+                        MareaMessageBlock(
                             message = message,
                             name = if (message.fromUser) userName else companionName,
                             avatarUri = if (message.fromUser) userAvatar else companionAvatar,
@@ -256,12 +283,29 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                             onLongClick = { selectedMessage = message }
                         )
                     }
-                    if(isSending) item {
+                    if (isSending && (messages.lastOrNull()?.let { !it.fromUser && it.text.isBlank() } ?: true)) item {
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             MareaSquareAvatar(companionAvatar, companionName, MareaChatStyleStore.style.meta)
                             Spacer(Modifier.width(10.dp))
                             CircularProgressIndicator(Modifier.size(17.dp),color=Color(0xFF555555),strokeWidth=2.dp)
                         }
+                    }
+                }
+                if (messages.isNotEmpty() && !atBottom) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
+                            .clip(CircleShape)
+                            .clickable { scope.launch { listState.animateScrollToItem(messages.lastIndex) } },
+                        shape = CircleShape,
+                        color = Color.White,
+                        shadowElevation = 2.dp
+                    ) {
+                        Icon(
+                            Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = "回到底部",
+                            tint = Color(0xFF3C3C3C),
+                            modifier = Modifier.padding(7.dp).size(20.dp)
+                        )
                     }
                 }
             }
@@ -623,5 +667,21 @@ private fun ChatWallpaper(uriString: String?) {
         Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.26f)))
     } else {
         Box(Modifier.fillMaxSize().background(Color(0xFFFBFBF9)))
+    }
+}
+
+private fun dayKeyOf(at: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(at))
+
+@Composable
+private fun DayDivider(at: Long) {
+    val label = remember(at) { SimpleDateFormat("M月d日 EEEE", Locale.getDefault()).format(Date(at)) }
+    Box(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+        Text(
+            label,
+            color = Color(0xFF9A9A9A),
+            fontSize = 10.sp,
+            letterSpacing = 1.2.sp,
+            fontFamily = MareaSerif
+        )
     }
 }
