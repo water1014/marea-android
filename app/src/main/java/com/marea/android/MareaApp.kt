@@ -4,6 +4,7 @@ import android.content.Context
 import com.marea.android.design.glass.MareaGlassWallpaper
 import com.marea.android.design.glass.mareaAppBgUri
 import com.marea.android.design.glass.mareaAppTone
+import com.marea.android.design.glass.mareaAppMaterial
 import com.marea.android.design.glass.LocalMareaBackdrop
 import androidx.compose.runtime.CompositionLocalProvider
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -44,6 +45,7 @@ import com.marea.android.core.navigation.MareaDestination
 import com.marea.android.core.navigation.cnTitle
 import com.marea.android.core.preview.MareaLivePreview
 import com.marea.android.features.chat.MareaChatStyleStore
+import com.marea.android.features.chat.MareaChatOptions
 import com.marea.android.core.navigation.MareaDrawer
 import com.marea.android.core.navigation.MareaNavigationState
 import com.marea.android.core.ui.MareaPageHost
@@ -60,9 +62,11 @@ fun MareaApp() {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         MareaChatStyleStore.load(context)
+        MareaChatOptions.load(context)
         val appStylePrefs = context.getSharedPreferences("marea_app", Context.MODE_PRIVATE)
         mareaAppBgUri = appStylePrefs.getString("bg_uri", null)
         mareaAppTone = appStylePrefs.getInt("tone", 0)
+        mareaAppMaterial = appStylePrefs.getInt("material", 0)
         val isDebugBuild = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (isDebugBuild) {
             while (true) {
