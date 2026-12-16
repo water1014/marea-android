@@ -41,7 +41,7 @@ import java.util.Locale
 private val SettingsInk = Color(0xFF1A1A1A)
 private val SettingsMuted = Color(0xFF8C8C8C)
 private val SettingsLine = Color(0xFFEFEFEF)
-private val SettingsBg = Color(0xFFF4F4F4)
+private val SettingsBg = Color(0xFFFFFFFF)
 private val SettingsCardBg = Color(0xFFFFFFFF)
 
 @Composable
@@ -159,7 +159,8 @@ private fun SettingsCardBox(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         color = SettingsCardBg,
-        shadowElevation = 1.dp
+        shadowElevation = 1.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0F0F0))
     ) {
         Column(content = content)
     }
