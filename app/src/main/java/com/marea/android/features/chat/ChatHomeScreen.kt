@@ -132,25 +132,60 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true))
         saveMessages()
         draft = ""
+        requestReply()
+    }
+
+    fun requestReply() {
+        val cfg = MareaApi.load(context)
+        if (!cfg.isReady) {
+            isSending = false
+            onOpenSettings()
+            return
+        }
+        val systemPrompt = MareaApi.systemPrompt(context)
+        val history = messages.filter { !it.isError }.takeLast(cfg.contextLimit.coerceIn(2, 200)).map { it.fromUser to it.text }
+        val placeholderId = UUID.randomUUID().toString()
+        messages.add(ChatMessage(placeholderId, "", false))
         isSending = true
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
         scope.launch {
             try {
-                val systemPrompt = MareaApi.systemPrompt(context)
-                val history = messages.filter { !it.isError }.takeLast(cfg.contextLimit.coerceIn(2, 200)).map { it.fromUser to it.text }
-                val result = withContext(Dispatchers.IO) { MareaApi.chat(cfg, systemPrompt, history) }
-                messages.add(
-                    ChatMessage(
-                        UUID.randomUUID().toString(),
-                        result.content,
-                        false,
+                val result = withContext(Dispatchers.IO) {
+                    MareaApi.stream(cfg, systemPrompt, history) { content, reasoning ->
+                        handler.post {
+                            val i = messages.indexOfFirst { it.id == placeholderId }
+                            if (i >= 0) {
+                                messages[i] = messages[i].copy(
+                                    text = content,
+                                    reasoning = reasoning.takeIf { it.isNotBlank() }
+                                )
+                            }
+                        }
+                    }
+                }
+                val i = messages.indexOfFirst { it.id == placeholderId }
+                if (i >= 0) {
+                    messages[i] = messages[i].copy(
+                        text = result.content,
                         reasoning = result.reasoning,
                         usage = result.usageNote
                     )
-                )
+                }
                 saveMessages()
             } catch (error: Exception) {
                 val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
-                messages.add(ChatMessage(UUID.randomUUID().toString(), "请求失败：" + reason, false, isError = true))
+                val i = messages.indexOfFirst { it.id == placeholderId }
+                if (i >= 0) {
+                    val partial = messages[i].text
+                    messages[i] = messages[i].copy(
+                        text = if (partial.isBlank()) "请求失败：" + reason else partial + "
+
+[中断] " + reason,
+                        isError = true
+                    )
+                } else {
+                    messages.add(ChatMessage(UUID.randomUUID().toString(), "请求失败：" + reason, false, isError = true))
+                }
                 saveMessages()
             } finally {
                 isSending = false
@@ -166,40 +201,11 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         while (messages.size > userIndex + 1) messages.removeAt(messages.lastIndex)
         saveMessages()
         selectedMessage = null
-        isSending = true
-        val cfg = MareaApi.load(context)
-        if (!cfg.isReady) {
-            isSending = false
-            onOpenSettings()
-            return
-        }
-        scope.launch {
-            try {
-                val systemPrompt = MareaApi.systemPrompt(context)
-                val history = messages.filter { !it.isError }.takeLast(cfg.contextLimit.coerceIn(2, 200)).map { it.fromUser to it.text }
-                val result = withContext(Dispatchers.IO) { MareaApi.chat(cfg, systemPrompt, history) }
-                messages.add(
-                    ChatMessage(
-                        UUID.randomUUID().toString(),
-                        result.content,
-                        false,
-                        reasoning = result.reasoning,
-                        usage = result.usageNote
-                    )
-                )
-                saveMessages()
-            } catch (error: Exception) {
-                val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
-                messages.add(ChatMessage(UUID.randomUUID().toString(), "请求失败：" + reason, false, isError = true))
-                saveMessages()
-            } finally {
-                isSending = false
-            }
-        }
+        requestReply()
     }
-
-    LaunchedEffect(messages.size, isSending) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
+    val streamingTail = if (isSending) (messages.lastOrNull()?.text?.length ?: 0) else 0
+    LaunchedEffect(messages.size, isSending, streamingTail) {
+        if (messages.isNotEmpty()) listState.scrollToItem(messages.lastIndex)
     }
 
     Box(Modifier.fillMaxSize().imePadding()) {
