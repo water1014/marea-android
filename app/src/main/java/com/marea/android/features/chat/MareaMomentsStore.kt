@@ -15,6 +15,7 @@ data class MomentComment(
 
 data class Moment(
     val id: String,
+    val author: String = "me", // me / partner
     val text: String,
     val imageUri: String?,
     val at: Long,
@@ -57,6 +58,7 @@ object MareaMomentsStore {
                     add(
                         Moment(
                             id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
+                            author = item.optString("author").ifBlank { "me" },
                             text = item.optString("text"),
                             imageUri = item.optString("imageUri").takeIf { it.isNotBlank() },
                             at = item.optLong("at", System.currentTimeMillis()),
@@ -89,6 +91,7 @@ object MareaMomentsStore {
             array.put(
                 JSONObject()
                     .put("id", moment.id)
+                    .put("author", moment.author)
                     .put("text", moment.text)
                     .put("imageUri", moment.imageUri ?: "")
                     .put("at", moment.at)
@@ -114,17 +117,24 @@ object MareaMomentsStore {
         persist(context)
     }
 
-    fun publish(context: Context, text: String, imageUri: String?) {
+    fun publish(context: Context, text: String, imageUri: String?, author: String = "me") {
         load(context)
         replace(
             context,
             Moment(
                 id = UUID.randomUUID().toString(),
+                author = author,
                 text = text,
                 imageUri = imageUri,
                 at = System.currentTimeMillis()
             )
         )
+    }
+
+    fun update(context: Context, id: String, text: String, imageUri: String?, author: String) {
+        items.firstOrNull { it.id == id }?.let { moment ->
+            replace(context, moment.copy(text = text, imageUri = imageUri, author = author))
+        }
     }
 
     fun togglePin(context: Context, id: String) {
