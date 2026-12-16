@@ -139,6 +139,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     var isSending by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val chatBackdrop = rememberLayerBackdrop()
+    val bubbleBackdrop = rememberLayerBackdrop()
     val scope = rememberCoroutineScope()
     val atBottom by remember {
         derivedStateOf {
@@ -161,7 +162,9 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             onOpenSettings()
             return
         }
-        val systemPrompt = MareaApi.systemPrompt(context)
+        val basePrompt = MareaApi.systemPrompt(context)
+        val memoryDigest = MareaMemoryStore.digest()
+        val systemPrompt = if (memoryDigest.isBlank()) basePrompt else basePrompt + "\n\n" + memoryDigest
         val history = messages.filter { !it.isError }.takeLast(cfg.contextLimit.coerceIn(2, 200)).map { it.fromUser to it.text.ifBlank { if (it.imageUri != null) "[图片]" else it.text } }
         val placeholderId = UUID.randomUUID().toString()
         messages.add(ChatMessage(placeholderId, "", false))
@@ -269,8 +272,8 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     }
 
     Box(Modifier.fillMaxSize().imePadding()) {
+        Box(Modifier.fillMaxSize().layerBackdrop(bubbleBackdrop)) { ChatWallpaper(chatWallpaper) }
         Box(Modifier.fillMaxSize().layerBackdrop(chatBackdrop)) {
-        ChatWallpaper(chatWallpaper)
         BoxWithConstraints(Modifier.fillMaxSize()) {
                 LazyColumn(
                     Modifier.fillMaxSize().padding(horizontal=12.dp),
@@ -301,6 +304,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                             avatarUri = if (message.fromUser) userAvatar else companionAvatar,
                             isUser = message.fromUser,
                             containerWidth = maxWidth,
+                            glassBackdrop = bubbleBackdrop,
                             onLongClick = { selectedMessage = message }
                         )
                     }
@@ -546,6 +550,7 @@ private fun MareaMessageBlock(
     avatarUri: String?,
     isUser: Boolean,
     containerWidth: androidx.compose.ui.unit.Dp,
+    glassBackdrop: com.kyant.backdrop.Backdrop? = null,
     onLongClick: () -> Unit
 ) {
     val st = MareaChatStyleStore.style
@@ -600,15 +605,8 @@ private fun MareaMessageBlock(
         } else {
             parts.forEachIndexed { partIndex, part ->
                 if (partIndex > 0) Spacer(Modifier.height(6.dp))
-                Surface(
-                    Modifier.widthIn(max = containerWidth * bubble.maxWidth).combinedClickable(
-                        onClick = {},
-                        onLongClick = onLongClick
-                    ),
-                    shape = RoundedCornerShape(bubble.radius.dp),
-                    color = bubble.background,
-                    shadowElevation = bubble.shadow.dp
-                ) {
+                val bubbleShape = RoundedCornerShape(bubble.radius.dp)
+                val bubbleContent: @Composable () -> Unit = {
                     Column {
                         if (partIndex == 0 && !message.imageUri.isNullOrBlank()) {
                             MareaChatImage(message.imageUri)
@@ -626,6 +624,48 @@ private fun MareaMessageBlock(
                             }
                         }
                     }
+                }
+                val bubbleModifier = Modifier.widthIn(max = containerWidth * bubble.maxWidth).combinedClickable(
+                    onClick = {},
+                    onLongClick = onLongClick
+                )
+                when (MareaChatOptions.bubbleMaterial) {
+                    1, 2 -> if (glassBackdrop != null) {
+                        Box(
+                            bubbleModifier.drawBackdrop(
+                                backdrop = glassBackdrop,
+                                shape = { bubbleShape },
+                                effects = {
+                                    if (MareaChatOptions.bubbleMaterial == 1) {
+                                        vibrancy()
+                                        blur(2f.dp.toPx())
+                                        lens(8f.dp.toPx(), 18f.dp.toPx())
+                                    } else {
+                                        blur(8f.dp.toPx())
+                                    }
+                                },
+                                onDrawSurface = {
+                                    drawRect(bubble.background.copy(alpha = if (MareaChatOptions.bubbleMaterial == 1) 0.16f else 0.30f))
+                                }
+                            )
+                        ) { bubbleContent() }
+                    } else {
+                        Surface(
+                            bubbleModifier,
+                            shape = bubbleShape,
+                            color = bubble.background,
+                            shadowElevation = bubble.shadow.dp
+                        ) { bubbleContent() }
+                    }
+                    3 -> Box(
+                        bubbleModifier.clip(bubbleShape).border(1.dp, bubble.text.copy(alpha = 0.20f), bubbleShape)
+                    ) { bubbleContent() }
+                    else -> Surface(
+                        bubbleModifier,
+                        shape = bubbleShape,
+                        color = bubble.background,
+                        shadowElevation = bubble.shadow.dp
+                    ) { bubbleContent() }
                 }
             }
         }
