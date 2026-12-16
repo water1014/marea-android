@@ -102,6 +102,8 @@ fun SettingsSectionScreen(
                 }
             }
             MareaDestination.SETTINGS_ABOUT -> {
+                SectionRow("更新说明", detail = "v" + versionName) { onNavigate(MareaDestination.CHANGELOG) }
+                HorizontalDivider(color = SettingsLine)
                 SectionRow("MAREA", detail = "版本 $versionName", showArrow = false) {}
             }
             else -> Unit
