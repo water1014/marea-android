@@ -132,11 +132,11 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
                 ) { MareaChatOptions.setBubbleMode(context, it) }
                 MgDivider()
                 MgChoiceRow(
-                    title = "回复显示",
-                    detail = "分句会把长回复拆成几个气泡，像 QQ/微信",
-                    options = listOf("整段一气泡", "分句多气泡"),
-                    selected = MareaChatOptions.replyMode
-                ) { MareaChatOptions.setReplyMode(context, it) }
+                    title = "气泡材质",
+                    detail = "实色 / 液态玻璃 / 磨砂 / 线框，双方气泡都生效",
+                    options = listOf("实色", "液态玻璃", "磨砂", "线框"),
+                    selected = MareaChatOptions.bubbleMaterial
+                ) { MareaChatOptions.setBubbleMaterial(context, it) }
                 MgDivider()
                 MgRow(
                     title = "聊天壁纸",
@@ -170,6 +170,13 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
             Spacer(Modifier.height(20.dp))
             MgGroupLabel("消息")
             MgCard {
+                MgChoiceRow(
+                    title = "回复显示",
+                    detail = "分句会把长回复拆成几个气泡，像 QQ/微信",
+                    options = listOf("整段一气泡", "分句多气泡"),
+                    selected = MareaChatOptions.replyMode
+                ) { MareaChatOptions.setReplyMode(context, it) }
+                MgDivider()
                 MgSwitchRow("自动显示译文", translate) { translate = it; putBool("chat_translate", it) }
                 MgDivider()
                 MgSwitchRow("消息免打扰", dnd) { dnd = it; putBool("chat_dnd", it) }
