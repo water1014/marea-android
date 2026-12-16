@@ -63,6 +63,7 @@ fun MareaApp() {
     LaunchedEffect(Unit) {
         MareaChatStyleStore.load(context)
         MareaChatOptions.load(context)
+        MareaMemoryStore.load(context)
         val appStylePrefs = context.getSharedPreferences("marea_app", Context.MODE_PRIVATE)
         mareaAppBgUri = appStylePrefs.getString("bg_uri", null)
         mareaAppTone = appStylePrefs.getInt("tone", 0)
