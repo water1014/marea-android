@@ -114,27 +114,6 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         preferences.edit().putString("messages", array.toString()).apply()
     }
 
-    fun sendMessage() {
-        val prompt = draft.trim()
-        if (prompt.isEmpty() || isSending) return
-        val cfg = MareaApi.load(context)
-        if (!cfg.isReady) {
-            onOpenSettings()
-            return
-        }
-        editingId?.let { editing ->
-            val index = messages.indexOfFirst { it.id == editing }
-            if (index >= 0) {
-                while (messages.size > index) messages.removeAt(messages.lastIndex)
-            }
-            editingId = null
-        }
-        messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true))
-        saveMessages()
-        draft = ""
-        requestReply()
-    }
-
     fun requestReply() {
         val cfg = MareaApi.load(context)
         if (!cfg.isReady) {
@@ -178,9 +157,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 if (i >= 0) {
                     val partial = messages[i].text
                     messages[i] = messages[i].copy(
-                        text = if (partial.isBlank()) "请求失败：" + reason else partial + "
-
-[中断] " + reason,
+                        text = if (partial.isBlank()) "请求失败：" + reason else partial + "\n\n[中断] " + reason,
                         isError = true
                     )
                 } else {
@@ -191,6 +168,27 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 isSending = false
             }
         }
+    }
+
+    fun sendMessage() {
+        val prompt = draft.trim()
+        if (prompt.isEmpty() || isSending) return
+        val cfg = MareaApi.load(context)
+        if (!cfg.isReady) {
+            onOpenSettings()
+            return
+        }
+        editingId?.let { editing ->
+            val index = messages.indexOfFirst { it.id == editing }
+            if (index >= 0) {
+                while (messages.size > index) messages.removeAt(messages.lastIndex)
+            }
+            editingId = null
+        }
+        messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true))
+        saveMessages()
+        draft = ""
+        requestReply()
     }
 
     fun regenerateFrom(message: ChatMessage) {
