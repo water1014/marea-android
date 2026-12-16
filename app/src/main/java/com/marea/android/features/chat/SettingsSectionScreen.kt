@@ -5,9 +5,29 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,7 +40,9 @@ import java.util.Locale
 
 private val SettingsInk = Color(0xFF1A1A1A)
 private val SettingsMuted = Color(0xFF8C8C8C)
-private val SettingsLine = Color(0xFFE8E8E8)
+private val SettingsLine = Color(0xFFEFEFEF)
+private val SettingsBg = Color(0xFFF4F4F4)
+private val SettingsCardBg = Color(0xFFFFFFFF)
 
 @Composable
 fun SettingsSectionScreen(
@@ -45,9 +67,11 @@ fun SettingsSectionScreen(
         MareaDestination.SETTINGS_ABOUT -> "关于 MAREA"
         else -> "设置"
     }
-
-    Column(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 22.dp)) {
-        Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().background(SettingsBg)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(58.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
                 Text("‹  返回", color = SettingsInk, fontSize = 15.sp)
             }
@@ -56,59 +80,97 @@ fun SettingsSectionScreen(
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(48.dp))
         }
-
-        when (destination) {
-            MareaDestination.SETTINGS_APPEARANCE -> {
-                SectionRow("聊天壁纸") { onNavigate(MareaDestination.CHAT_MANAGEMENT) }
-            }
-            MareaDestination.SETTINGS_CHAT -> {
-                SectionRow("聊天管理") { onNavigate(MareaDestination.CHAT_MANAGEMENT) }
-                HorizontalDivider(color = SettingsLine)
-                SectionRow("聊天模型") { onNavigate(MareaDestination.CHAT_MODEL_SETTINGS) }
-            }
-            MareaDestination.SETTINGS_MEMORY -> {
-                SectionRow("长期记忆") { onNavigate(MareaDestination.ARCHIVE) }
-                HorizontalDivider(color = SettingsLine)
-                SectionRow("世界书与资料库") { onNavigate(MareaDestination.LIBRARY) }
-            }
-            MareaDestination.SETTINGS_CONNECTIONS -> {
-                SectionRow("模型与 API") { onNavigate(MareaDestination.CHAT_MODEL_SETTINGS) }
-                HorizontalDivider(color = SettingsLine)
-                SectionRow("MCP 与工具") { onNavigate(MareaDestination.CONSOLE) }
-            }
-            MareaDestination.SETTINGS_NOTIFICATIONS -> {
-                SectionRow("系统通知权限") {
-                    runCatching {
-                        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)
+        ) {
+            Spacer(Modifier.height(6.dp))
+            SettingsCardBox {
+                when (destination) {
+                    MareaDestination.SETTINGS_APPEARANCE -> {
+                        SectionRow("聊天壁纸") { onNavigate(MareaDestination.CHAT_MANAGEMENT) }
                     }
-                }
-                HorizontalDivider(color = SettingsLine)
-                SectionRow("应用后台运行设置") {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }
+                    MareaDestination.SETTINGS_CHAT -> {
+                        SectionRow("聊天管理") { onNavigate(MareaDestination.CHAT_MANAGEMENT) }
+                        SettingsCardDivider()
+                        SectionRow("聊天模型") { onNavigate(MareaDestination.CHAT_MODEL_SETTINGS) }
+                    }
+                    MareaDestination.SETTINGS_MEMORY -> {
+                        SectionRow("长期记忆") { onNavigate(MareaDestination.ARCHIVE) }
+                        SettingsCardDivider()
+                        SectionRow("世界书与资料库") { onNavigate(MareaDestination.LIBRARY) }
+                    }
+                    MareaDestination.SETTINGS_CONNECTIONS -> {
+                        SectionRow("模型与 API") { onNavigate(MareaDestination.CHAT_MODEL_SETTINGS) }
+                        SettingsCardDivider()
+                        SectionRow("MCP 与工具") { onNavigate(MareaDestination.CONSOLE) }
+                    }
+                    MareaDestination.SETTINGS_NOTIFICATIONS -> {
+                        SectionRow("系统通知权限") {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                )
+                            }
+                        }
+                        SettingsCardDivider()
+                        SectionRow("应用后台运行设置") {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                                )
+                            }
+                        }
+                    }
+                    MareaDestination.SETTINGS_PRIVACY -> {
+                        SectionRow("应用权限管理") {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                                )
+                            }
+                        }
+                    }
+                    MareaDestination.SETTINGS_STORAGE -> {
+                        SectionRow("缓存占用", detail = cacheSize, showArrow = false, enabled = false) {}
+                        SettingsCardDivider()
+                        SectionRow("清理缓存", detail = if (cacheCleared) "已清理" else "仅清理可重新生成的临时文件", action = "清理") {
+                            runCatching { context.cacheDir.listFiles()?.forEach { it.deleteRecursively() } }
+                            cacheSize = readableSize(context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() })
+                            cacheCleared = true
+                        }
+                    }
+                    MareaDestination.SETTINGS_ABOUT -> {
+                        SectionRow("更新说明", detail = "v" + versionName) { onNavigate(MareaDestination.CHANGELOG) }
+                        SettingsCardDivider()
+                        SectionRow("MAREA", detail = "版本 $versionName", showArrow = false) {}
+                    }
+                    else -> Unit
                 }
             }
-            MareaDestination.SETTINGS_PRIVACY -> {
-                SectionRow("应用权限管理") {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }
-                }
-            }
-            MareaDestination.SETTINGS_STORAGE -> {
-                SectionRow("缓存占用", detail = cacheSize, showArrow = false, enabled = false) {}
-                HorizontalDivider(color = SettingsLine)
-                SectionRow("清理缓存", detail = if (cacheCleared) "已清理" else "仅清理可重新生成的临时文件", action = "清理") {
-                    runCatching { context.cacheDir.listFiles()?.forEach { it.deleteRecursively() } }
-                    cacheSize = readableSize(context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() })
-                    cacheCleared = true
-                }
-            }
-            MareaDestination.SETTINGS_ABOUT -> {
-                SectionRow("更新说明", detail = "v" + versionName) { onNavigate(MareaDestination.CHANGELOG) }
-                HorizontalDivider(color = SettingsLine)
-                SectionRow("MAREA", detail = "版本 $versionName", showArrow = false) {}
-            }
-            else -> Unit
+            Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+@Composable
+private fun SettingsCardBox(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = SettingsCardBg,
+        shadowElevation = 1.dp
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+private fun SettingsCardDivider() {
+    Box(
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp).height(1.dp)
+            .background(SettingsLine)
+    )
 }
 
 @Composable
@@ -121,18 +183,20 @@ private fun SectionRow(
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 58.dp)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(title, color = SettingsInk, fontSize = 16.sp, fontFamily = FontFamily.Serif)
+        Column(Modifier.weight(1f)) {
+            Text(title, color = SettingsInk, fontSize = 15.sp, fontFamily = FontFamily.Serif)
             if (!detail.isNullOrBlank()) {
                 Spacer(Modifier.height(3.dp))
-                Text(detail, color = SettingsMuted, fontSize = 12.sp)
+                Text(detail, color = SettingsMuted, fontSize = 11.sp)
             }
         }
         if (action != null) Text(action, color = SettingsMuted, fontSize = 13.sp)
-        else if (showArrow) Text("›", color = SettingsMuted, fontSize = 22.sp)
+        else if (showArrow) Text("›", color = Color(0xFFBDBDBD), fontSize = 22.sp)
     }
 }
 
