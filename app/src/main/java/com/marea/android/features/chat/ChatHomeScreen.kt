@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -235,77 +236,12 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     Box(Modifier.fillMaxSize().imePadding()) {
         ChatWallpaper(chatWallpaper)
         Column(Modifier.fillMaxSize()) {
-        val modelLabel = remember {
-            runCatching { MareaApi.load(context).model }.getOrDefault("")
-        }.ifBlank { "未配置模型" }
-        val lastUsage = messages.lastOrNull { !it.fromUser && !it.usage.isNullOrBlank() }?.usage.orEmpty()
-        val subtitle = "在线 · " + modelLabel + if (lastUsage.isNotBlank()) " · " + lastUsage else ""
-        Box(
-            Modifier.fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.weight(1f).clickable { onOpenChatManagement() },
-                    shape = RoundedCornerShape(28.dp),
-                    color = Color.White.copy(alpha = 0.34f),
-                    shadowElevation = 8.dp,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.62f))
-                ) {
-                    Row(
-                        Modifier.padding(start = 7.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ProfileAvatar(companionAvatar, companionName, Modifier.size(34.dp))
-                        Spacer(Modifier.width(9.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                companionName,
-                                color = Color(0xFF1C1C1C),
-                                fontSize = 15.sp,
-                                fontFamily = MareaSerif,
-                                maxLines = 1
-                            )
-                            Spacer(Modifier.height(1.dp))
-                            Text(
-                                subtitle,
-                                color = Color(0xFF9A9A9A),
-                                fontSize = 8.5.sp,
-                                letterSpacing = 0.3.sp,
-                                maxLines = 1
-                            )
-                        }
-                        Icon(
-                            Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = Color(0xFFB0B0B0),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = Color.White.copy(alpha = 0.34f),
-                    shadowElevation = 8.dp,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.62f))
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TopPillIcon(Icons.Outlined.Menu, "侧栏") { onBack() }
-                        TopPillIcon(Icons.Outlined.Tune, "模型") { onOpenSettings() }
-                        TopPillIcon(Icons.Outlined.MoreHoriz, "聊天管理") { onOpenChatManagement() }
-                    }
-                }
-            }
-        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 LazyColumn(
-                    Modifier.fillMaxSize().padding(horizontal=12.dp, vertical=8.dp),
+                    Modifier.fillMaxSize().padding(horizontal=12.dp),
                     state=listState,
+                    contentPadding = PaddingValues(top = 76.dp, bottom = 10.dp),
                     verticalArrangement=Arrangement.spacedBy(2.dp)
                 ) {
                     if (messages.isEmpty()) item {
@@ -415,6 +351,76 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 Spacer(Modifier.width(8.dp))
                 GlassRound(if (isSending) Icons.Outlined.MoreHoriz else Icons.Outlined.Send, "发送") {
                     if (!isSending && draft.isNotBlank()) sendMessage()
+                }
+            }
+        }
+        }
+        Box(
+            Modifier.align(Alignment.TopCenter).statusBarsPadding().fillMaxWidth()
+        ) {
+        val modelLabel = remember {
+            runCatching { MareaApi.load(context).model }.getOrDefault("")
+        }.ifBlank { "未配置模型" }
+        val lastUsage = messages.lastOrNull { !it.fromUser && !it.usage.isNullOrBlank() }?.usage.orEmpty()
+        val subtitle = "在线 · " + modelLabel + if (lastUsage.isNotBlank()) " · " + lastUsage else ""
+        Box(
+            Modifier.fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    modifier = Modifier.weight(1f).clickable { onOpenChatManagement() },
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color.White.copy(alpha = 0.34f),
+                    shadowElevation = 8.dp,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.62f))
+                ) {
+                    Row(
+                        Modifier.padding(start = 7.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ProfileAvatar(companionAvatar, companionName, Modifier.size(34.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                companionName,
+                                color = Color(0xFF1C1C1C),
+                                fontSize = 15.sp,
+                                fontFamily = MareaSerif,
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.height(1.dp))
+                            Text(
+                                subtitle,
+                                color = Color(0xFF9A9A9A),
+                                fontSize = 8.5.sp,
+                                letterSpacing = 0.3.sp,
+                                maxLines = 1
+                            )
+                        }
+                        Icon(
+                            Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = Color(0xFFB0B0B0),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color.White.copy(alpha = 0.34f),
+                    shadowElevation = 8.dp,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.62f))
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TopPillIcon(Icons.Outlined.Menu, "侧栏") { onBack() }
+                        TopPillIcon(Icons.Outlined.Tune, "模型") { onOpenSettings() }
+                        TopPillIcon(Icons.Outlined.MoreHoriz, "聊天管理") { onOpenChatManagement() }
+                    }
                 }
             }
         }
