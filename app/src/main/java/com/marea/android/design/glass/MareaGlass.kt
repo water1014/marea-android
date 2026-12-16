@@ -30,6 +30,8 @@ val LocalMareaBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 /** 全 app 的外观设置（在 app 设置的「外观与主题」里改，影响所有页面）。 */
 var mareaAppBgUri by mutableStateOf<String?>(null)
 var mareaAppTone by mutableStateOf(0)
+var mareaAppMaterial by mutableStateOf(0)
+val MareaAppMaterials = listOf("液态玻璃", "磨砂", "清透", "实体白卡")
 val MareaAppTones = listOf("雾白", "淡蓝", "淡粉", "淡灰")
 private val ToneTriples = listOf(
     Triple(0xFFF3F5F8, 0xFFEDF0F4, 0xFFF7F7F9),
@@ -107,17 +109,38 @@ fun Modifier.mareaGlass(
     tint: Float = 0.56f
 ): Modifier {
     val backdrop = LocalMareaBackdrop.current
+    if (mareaAppMaterial == 3) {
+        return this
+            .shadow(4.dp, shape, clip = false, ambientColor = Color(0x143A4250), spotColor = Color(0x103A4250))
+            .clip(shape)
+            .background(Color.White)
+            .border(1.dp, Color(0xFFF0F0F0), shape)
+    }
     if (backdrop != null) {
         return this.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                vibrancy()
-                blur(2f.dp.toPx())
-                lens(10f.dp.toPx(), 22f.dp.toPx())
+                when (mareaAppMaterial) {
+                    1 -> blur(8f.dp.toPx())
+                    2 -> {
+                        blur(2f.dp.toPx())
+                        lens(6f.dp.toPx(), 12f.dp.toPx())
+                    }
+                    else -> {
+                        vibrancy()
+                        blur(2f.dp.toPx())
+                        lens(10f.dp.toPx(), 22f.dp.toPx())
+                    }
+                }
             },
             onDrawSurface = {
-                drawRect(Color.White.copy(alpha = (tint * 0.36f).coerceIn(0f, 1f)))
+                val alpha = when (mareaAppMaterial) {
+                    1 -> 0.32f
+                    2 -> 0.08f
+                    else -> (tint * 0.36f).coerceIn(0f, 1f)
+                }
+                drawRect(Color.White.copy(alpha = alpha))
             }
         )
     }
