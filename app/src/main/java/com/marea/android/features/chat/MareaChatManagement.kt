@@ -1,5 +1,4 @@
 package com.marea.android.features.chat
-import com.marea.android.design.glass.mareaGlass
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,20 +14,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Photo
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,30 +32,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.marea.android.design.glass.mareaGlass
 import org.json.JSONArray
 
 private val MgInk = Color(0xFF1A1A1A)
 private val MgMuted = Color(0xFF8C8C8C)
-private val MgLine = Color(0xFFEFEFEF)
-private val MgIconBg = Color(0xFFF2F2F2)
-private val MgIconTint = Color(0xFF4A4A4A)
-private val MgChevron = Color(0xFFBDBDBD)
 private val MgGroup = Color(0xFF9A9A9A)
+private val MgChevron = Color(0xFFBDBDBD)
 
 @Composable
 fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("marea_gpt_chat", android.content.Context.MODE_PRIVATE) }
+
     var wallpaper by remember { mutableStateOf(prefs.getString("chat_wallpaper_uri", null)) }
+    var translate by remember { mutableStateOf(prefs.getBoolean("chat_translate", false)) }
+    var dnd by remember { mutableStateOf(prefs.getBoolean("chat_dnd", false)) }
+    var sound by remember { mutableStateOf(prefs.getBoolean("chat_sound", true)) }
+    var pin by remember { mutableStateOf(prefs.getBoolean("chat_pin", false)) }
+    var showReasoning by remember { mutableStateOf(prefs.getBoolean("chat_show_reasoning", true)) }
+
     var showClearConfirm by remember { mutableStateOf(false) }
     var exportStatus by remember { mutableStateOf("") }
+
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
         if (uri != null) {
             val raw = prefs.getString("messages", "[]") ?: "[]"
@@ -95,6 +93,10 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
         runCatching { JSONArray(prefs.getString("messages", "[]") ?: "[]").length() }.getOrDefault(0)
     }
 
+    fun putBool(key: String, value: Boolean) {
+        prefs.edit().putBoolean(key, value).apply()
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp),
@@ -104,7 +106,7 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
                 Text("‹  返回", color = MgInk, fontSize = 15.sp)
             }
             Spacer(Modifier.weight(1f))
-            Text("聊天管理", color = MgInk, fontFamily = FontFamily.Serif, fontSize = 18.sp)
+            Text("聊天设置", color = MgInk, fontFamily = FontFamily.Serif, fontSize = 18.sp)
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(48.dp))
         }
@@ -113,18 +115,10 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)
         ) {
             Spacer(Modifier.height(6.dp))
-            Text(
-                "APPEARANCE",
-                color = MgGroup,
-                fontSize = 10.sp,
-                letterSpacing = 1.8.sp,
-                fontFamily = FontFamily.Serif,
-                modifier = Modifier.padding(start = 6.dp)
-            )
-            Spacer(Modifier.height(8.dp))
+
+            MgGroupLabel("外观与美化")
             MgCard {
                 MgRow(
-                    icon = Icons.Outlined.Photo,
                     title = "聊天壁纸",
                     detail = if (wallpaper.isNullOrBlank()) "使用纯白背景" else "已设置自选壁纸",
                     showArrow = false
@@ -135,7 +129,7 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
                 }
                 if (!wallpaper.isNullOrBlank()) {
                     MgDivider()
-                    MgRow(icon = Icons.Outlined.DateRange, title = "恢复默认背景", detail = null, showArrow = false) {
+                    MgRow(title = "恢复默认背景", detail = null, showArrow = false) {
                         TextButton(
                             onClick = {
                                 wallpaper = null
@@ -147,26 +141,30 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
                 }
                 MgDivider()
                 MgRow(
-                    icon = Icons.Outlined.ChatBubbleOutline,
-                    title = "聊天样式",
-                    detail = "气泡、头像、字号、虚线",
+                    title = "自定义样式",
+                    detail = "气泡、头像、字号、虚线的样式（美化）",
                     onClick = { onOpenChatStyle() }
                 )
             }
 
             Spacer(Modifier.height(20.dp))
-            Text(
-                "CONVERSATION",
-                color = MgGroup,
-                fontSize = 10.sp,
-                letterSpacing = 1.8.sp,
-                fontFamily = FontFamily.Serif,
-                modifier = Modifier.padding(start = 6.dp)
-            )
-            Spacer(Modifier.height(8.dp))
+            MgGroupLabel("消息")
+            MgCard {
+                MgSwitchRow("自动显示译文", translate) { translate = it; putBool("chat_translate", it) }
+                MgDivider()
+                MgSwitchRow("消息免打扰", dnd) { dnd = it; putBool("chat_dnd", it) }
+                MgDivider()
+                MgSwitchRow("消息提示音", sound) { sound = it; putBool("chat_sound", it) }
+                MgDivider()
+                MgSwitchRow("置顶聊天", pin) { pin = it; putBool("chat_pin", it) }
+                MgDivider()
+                MgSwitchRow("显示思考过程", showReasoning) { showReasoning = it; putBool("chat_show_reasoning", it) }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            MgGroupLabel("聊天记录")
             MgCard {
                 MgRow(
-                    icon = Icons.Outlined.DateRange,
                     title = "消息记录",
                     detail = "$messageCount 条消息保存在本机",
                     showArrow = false
@@ -179,10 +177,8 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
                 }
                 MgDivider()
                 MgRow(
-                    icon = Icons.Outlined.Share,
                     title = "导出聊天记录",
                     detail = exportStatus.ifBlank { "存成一个 txt 文件" },
-                    showArrow = true,
                     onClick = { exportPicker.launch("marea-chat.txt") }
                 )
             }
@@ -209,6 +205,18 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
 }
 
 @Composable
+private fun MgGroupLabel(title: String) {
+    Text(
+        title,
+        color = MgGroup,
+        fontSize = 11.sp,
+        letterSpacing = 1.2.sp,
+        fontFamily = FontFamily.Serif,
+        modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
 private fun MgCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().mareaGlass(RoundedCornerShape(18.dp)),
@@ -219,14 +227,13 @@ private fun MgCard(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun MgDivider() {
     Box(
-        Modifier.fillMaxWidth().padding(start = 56.dp, end = 14.dp).height(1.dp)
-            .background(MgLine)
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp)
+            .background(Color(0xFFF0F0F0))
     )
 }
 
 @Composable
 private fun MgRow(
-    icon: ImageVector,
     title: String,
     detail: String?,
     showArrow: Boolean = true,
@@ -234,17 +241,11 @@ private fun MgRow(
     trailing: @Composable () -> Unit = {}
 ) {
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 54.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(MgIconBg),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = MgIconTint, modifier = Modifier.size(17.dp))
-        }
-        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = MgInk, fontSize = 15.sp, fontFamily = FontFamily.Serif)
             if (!detail.isNullOrBlank()) {
@@ -256,5 +257,29 @@ private fun MgRow(
         if (showArrow) {
             Text("›", color = MgChevron, fontSize = 20.sp)
         }
+    }
+}
+
+@Composable
+private fun MgSwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 54.dp)
+            .clickable { onChange(!checked) }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, Modifier.weight(1f), color = MgInk, fontSize = 15.sp, fontFamily = FontFamily.Serif)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = MgInk,
+                checkedBorderColor = MgInk,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color(0xFFE6E6E6),
+                uncheckedBorderColor = Color(0xFFE6E6E6)
+            )
+        )
     }
 }
