@@ -228,6 +228,90 @@ object MareaApi {
         MareaTestResult("都不通：" + lastError, null)
     }
 
+    suspend fun stream(
+        cfg: MareaApiConfig,
+        systemPrompt: String,
+        history: List<Pair<Boolean, String>>,
+        onDelta: (content: String, reasoning: String) -> Unit
+    ): MareaChatResult = withContext(Dispatchers.IO) {
+        val started = System.currentTimeMillis()
+        val messages = JSONArray()
+        if (systemPrompt.isNotBlank()) {
+            messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
+        }
+        history.forEach { (fromUser, text) ->
+            messages.put(JSONObject().put("role", if (fromUser) "user" else "assistant").put("content", text))
+        }
+        val body = JSONObject()
+            .put("model", cfg.model)
+            .put("messages", messages)
+            .put("stream", true)
+            .put("temperature", cfg.temperature.toDouble())
+        if (cfg.maxTokens > 0) body.put("max_tokens", cfg.maxTokens)
+        val c = connect(cfg, cfg.endpoint("/chat/completions"), "POST")
+        try {
+            c.doOutput = true
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            if (code !in 200..299) throw IllegalStateException(errorOf(code, readBody(code, c.errorStream)))
+            val contentType = c.contentType.orEmpty()
+            if (!contentType.contains("event-stream")) {
+                val text = readBody(code, c.inputStream)
+                val root = JSONObject(text)
+                val payload = root.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+                val content = payload?.optString("content")?.trim().orEmpty()
+                val reasoning = payload?.optString("reasoning_content")
+                    ?.ifBlank { payload.optString("reasoning") }
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                if (content.isBlank()) throw IllegalStateException("模型返回内容为空")
+                onDelta(content, reasoning.orEmpty())
+                return@withContext MareaChatResult(content, reasoning, usageLine(root.optJSONObject("usage"), System.currentTimeMillis() - started))
+            }
+            val content = StringBuilder()
+            val reasoning = StringBuilder()
+            var usageNote: String? = null
+            c.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    val trimmed = line.trim()
+                    if (!trimmed.startsWith("data:")) continue
+                    val data = trimmed.removePrefix("data:").trim()
+                    if (data == "[DONE]") break
+                    val chunk = runCatching { JSONObject(data) }.getOrNull() ?: continue
+                    chunk.optJSONObject("usage")?.let { usageNote = usageLine(it, System.currentTimeMillis() - started) }
+                    val choice = chunk.optJSONArray("choices")?.optJSONObject(0)
+                    val delta = choice?.optJSONObject("delta") ?: choice?.optJSONObject("message")
+                    val dc = delta?.optString("content").orEmpty()
+                    val dr = delta?.optString("reasoning_content").orEmpty()
+                        .ifBlank { delta?.optString("reasoning").orEmpty() }
+                    if (dc.isNotEmpty()) content.append(dc)
+                    if (dr.isNotEmpty()) reasoning.append(dr)
+                    if (dc.isNotEmpty() || dr.isNotEmpty()) onDelta(content.toString(), reasoning.toString())
+                }
+            }
+            val finalContent = content.toString().trim()
+            if (finalContent.isBlank()) throw IllegalStateException("模型返回内容为空")
+            val finalReasoning = reasoning.toString().trim().takeIf { it.isNotBlank() }
+            MareaChatResult(finalContent, finalReasoning, usageNote ?: ((System.currentTimeMillis() - started).toString() + "ms"))
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun usageLine(usage: JSONObject?, ms: Long): String {
+        val prompt = usage?.optInt("prompt_tokens", 0) ?: 0
+        val done = usage?.optInt("completion_tokens", 0) ?: 0
+        val cached = usage?.optInt("prompt_cache_hit_tokens", -1)?.takeIf { it >= 0 }
+            ?: usage?.optJSONObject("prompt_tokens_details")?.optInt("cached_tokens", 0)
+            ?: 0
+        return if (prompt > 0) {
+            "入 " + prompt + " · 出 " + done + " · 命中 " + (cached * 100 / prompt) + "%"
+        } else {
+            ms.toString() + "ms"
+        }
+    }
+
     suspend fun chat(
         cfg: MareaApiConfig,
         systemPrompt: String,
