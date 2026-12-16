@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Photo
@@ -234,34 +235,74 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     Box(Modifier.fillMaxSize().imePadding()) {
         ChatWallpaper(chatWallpaper)
         Column(Modifier.fillMaxSize()) {
-        Column(
+        val modelLabel = remember {
+            runCatching { MareaApi.load(context).model }.getOrDefault("")
+        }.ifBlank { "未配置模型" }
+        val lastUsage = messages.lastOrNull { !it.fromUser && !it.usage.isNullOrBlank() }?.usage.orEmpty()
+        val subtitle = "在线 · " + modelLabel + if (lastUsage.isNotBlank()) " · " + lastUsage else ""
+        Box(
             Modifier.fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
                         0f to Color.White,
-                        0.6f to Color.White.copy(alpha = 0.92f),
+                        0.55f to Color.White.copy(alpha = 0.86f),
                         1f to Color.White.copy(alpha = 0f)
                     )
                 )
-                .padding(top = 4.dp, bottom = 8.dp)
+                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)
         ) {
-            Row(
-                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.Menu, contentDescription = "菜单", tint = Color(0xFF1C1C1C), modifier = Modifier.size(20.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    modifier = Modifier.weight(1f).clickable { onOpenChatManagement() },
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color.White.copy(alpha = 0.94f),
+                    shadowElevation = 3.dp
+                ) {
+                    Row(
+                        Modifier.padding(start = 7.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ProfileAvatar(companionAvatar, companionName, Modifier.size(34.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                companionName,
+                                color = Color(0xFF1C1C1C),
+                                fontSize = 15.sp,
+                                fontFamily = MareaSerif,
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.height(1.dp))
+                            Text(
+                                subtitle,
+                                color = Color(0xFF9A9A9A),
+                                fontSize = 8.5.sp,
+                                letterSpacing = 0.3.sp,
+                                maxLines = 1
+                            )
+                        }
+                        Icon(
+                            Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = Color(0xFFB0B0B0),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
-                Text(
-                    companionName,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    fontFamily = MareaSerif,
-                    fontSize = 20.sp,
-                    color = Color(0xFF22221F)
-                )
-                androidx.compose.material3.IconButton(onClick = onOpenChatManagement, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.MoreHoriz, contentDescription = "更多", tint = Color(0xFF3C3C3C), modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color.White.copy(alpha = 0.94f),
+                    shadowElevation = 3.dp
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TopPillIcon(Icons.Outlined.Menu, "侧栏") { onBack() }
+                        TopPillIcon(Icons.Outlined.Tune, "模型") { onOpenSettings() }
+                        TopPillIcon(Icons.Outlined.MoreHoriz, "聊天管理") { onOpenChatManagement() }
+                    }
                 }
             }
         }
@@ -731,5 +772,15 @@ private fun MareaChatImage(uri: String) {
         Box(
             Modifier.padding(4.dp).size(120.dp, 80.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF0F0F0))
         )
+    }
+}
+
+@Composable
+private fun TopPillIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = Color(0xFF3C3C3C), modifier = Modifier.size(18.dp))
     }
 }
