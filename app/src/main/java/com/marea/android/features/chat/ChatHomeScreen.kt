@@ -242,21 +242,15 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         val subtitle = "在线 · " + modelLabel + if (lastUsage.isNotBlank()) " · " + lastUsage else ""
         Box(
             Modifier.fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.White,
-                        0.55f to Color.White.copy(alpha = 0.86f),
-                        1f to Color.White.copy(alpha = 0f)
-                    )
-                )
-                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 12.dp)
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     modifier = Modifier.weight(1f).clickable { onOpenChatManagement() },
-                    shape = RoundedCornerShape(26.dp),
-                    color = Color.White.copy(alpha = 0.94f),
-                    shadowElevation = 3.dp
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color.White.copy(alpha = 0.34f),
+                    shadowElevation = 8.dp,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.62f))
                 ) {
                     Row(
                         Modifier.padding(start = 7.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
@@ -291,9 +285,10 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 }
                 Spacer(Modifier.width(8.dp))
                 Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    color = Color.White.copy(alpha = 0.94f),
-                    shadowElevation = 3.dp
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color.White.copy(alpha = 0.34f),
+                    shadowElevation = 8.dp,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.62f))
                 ) {
                     Row(
                         Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
