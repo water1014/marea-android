@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.glass.MareaAppTones
+import com.marea.android.design.glass.MareaAppMaterials
+import com.marea.android.design.glass.mareaAppMaterial
 import com.marea.android.design.glass.mareaAppBgUri
 import com.marea.android.design.glass.mareaAppTone
 import com.marea.android.design.glass.mareaGlass
@@ -107,6 +109,40 @@ fun AppAppearanceSection() {
                                 name,
                                 color = if (selected) Color.White else ApInk,
                                 fontSize = 13.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        ApLabel("MATERIAL")
+        Spacer(Modifier.height(8.dp))
+        ApCard {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp)) {
+                Text("卡片材质", color = ApInk, fontSize = 15.sp, fontFamily = FontFamily.Serif)
+                Spacer(Modifier.height(3.dp))
+                Text("作用于全 app 的玻璃卡片；实体白卡是不透明的纯白卡片", color = ApMuted, fontSize = 11.sp)
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MareaAppMaterials.forEachIndexed { index, name ->
+                        val selected = mareaAppMaterial == index
+                        Box(
+                            Modifier.weight(1f).height(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) ApInk else Color(0xFFF2F2F2))
+                                .clickable {
+                                    mareaAppMaterial = index
+                                    prefs.edit().putInt("material", index).apply()
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                name,
+                                color = if (selected) Color.White else ApInk,
+                                fontSize = 11.sp,
                                 textAlign = TextAlign.Center
                             )
                         }
