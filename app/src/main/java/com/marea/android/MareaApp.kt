@@ -1,4 +1,9 @@
 package com.marea.android
+import com.marea.android.design.glass.MareaGlassWallpaper
+import com.marea.android.design.glass.LocalMareaBackdrop
+import androidx.compose.runtime.CompositionLocalProvider
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -127,14 +132,14 @@ fun MareaApp() {
     }
     MareaTheme {
       Box(Modifier.fillMaxSize()) {
-        val glassBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+        val glassBackdrop = rememberLayerBackdrop()
         Box(
-            Modifier.fillMaxSize().com.kyant.backdrop.backdrops.layerBackdrop(glassBackdrop)
+            Modifier.fillMaxSize().layerBackdrop(glassBackdrop)
         ) {
-            com.marea.android.design.glass.MareaGlassWallpaper()
+            MareaGlassWallpaper()
         }
-        androidx.compose.runtime.CompositionLocalProvider(
-            com.marea.android.design.glass.LocalMareaBackdrop provides glassBackdrop
+        CompositionLocalProvider(
+            LocalMareaBackdrop provides glassBackdrop
         ) {
         ModalNavigationDrawer(
             drawerState = drawerState,
