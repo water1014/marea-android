@@ -1,4 +1,6 @@
 package com.marea.android.features.chat
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Arrangement
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -122,6 +124,20 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
 
             MgGroupLabel("外观与美化")
             MgCard {
+                MgChoiceRow(
+                    title = "气泡模式",
+                    detail = "无气泡就是纯文字排版",
+                    options = listOf("有气泡", "无气泡"),
+                    selected = MareaChatOptions.bubbleMode
+                ) { MareaChatOptions.setBubbleMode(context, it) }
+                MgDivider()
+                MgChoiceRow(
+                    title = "回复显示",
+                    detail = "分句会把长回复拆成几个气泡，像 QQ/微信",
+                    options = listOf("整段一气泡", "分句多气泡"),
+                    selected = MareaChatOptions.replyMode
+                ) { MareaChatOptions.setReplyMode(context, it) }
+                MgDivider()
                 MgRow(
                     title = "聊天壁纸",
                     detail = if (wallpaper.isNullOrBlank()) "使用纯白背景" else "已设置自选壁纸",
@@ -336,5 +352,34 @@ private fun MgSwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> 
                 uncheckedBorderColor = Color(0xFFE6E6E6)
             )
         )
+    }
+}
+@Composable
+private fun MgChoiceRow(
+    title: String,
+    detail: String,
+    options: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Text(title, color = MgInk, fontSize = 15.sp, fontFamily = FontFamily.Serif)
+        Spacer(Modifier.height(3.dp))
+        Text(detail, color = MgMuted, fontSize = 11.sp)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEachIndexed { index, name ->
+                val active = selected == index
+                Box(
+                    Modifier.weight(1f).height(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(if (active) MgInk else Color(0xFFF2F2F2))
+                        .clickable { onSelect(index) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(name, color = if (active) Color.White else MgInk, fontSize = 12.sp)
+                }
+            }
+        }
     }
 }
