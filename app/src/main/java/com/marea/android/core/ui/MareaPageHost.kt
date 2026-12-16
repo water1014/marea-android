@@ -17,6 +17,7 @@ import com.marea.android.features.chat.MareaMemoryScreen
 import com.marea.android.features.chat.MareaMemoryScreen
 import com.marea.android.features.chat.MareaStudioScreen
 import com.marea.android.features.chat.PersonalProfileScreen
+import com.marea.android.features.chat.MareaMomentsScreen
 
 @Composable
 fun MareaPageHost(destination: MareaDestination, onChatBack: () -> Unit = {}, onNavigate: (MareaDestination) -> Unit = {}, onOpenProfileEditor: () -> Unit = {}, profileName: String = "Your name", profileAvatarUri: String? = null, onAvatarClick: () -> Unit = {}, profilePartnerName: String = "Their name", profileAnniversary: String = "", onSaveProfile: (String, String, String) -> Unit = { _, _, _ -> }) {
@@ -39,7 +40,7 @@ fun MareaPageHost(destination: MareaDestination, onChatBack: () -> Unit = {}, on
             MareaDestination.STUDIO -> MareaAppearanceScreen()
             MareaDestination.CHAT_STYLE -> MareaStudioScreen(onBack = onChatBack)
             MareaDestination.ARCHIVE -> MareaMemoryScreen(onBack = onChatBack)
-            MareaDestination.ARCHIVE -> MareaMemoryScreen(onBack = onChatBack)
+            MareaDestination.MOMENTS -> MareaMomentsScreen(onBack = onChatBack, onOpenGallery = { onNavigate(MareaDestination.GALLERY) })
             MareaDestination.CHANGELOG -> com.marea.android.features.chat.MareaChangelogScreen(onBack = onChatBack)
             else -> Box(Modifier.fillMaxSize())
         }
