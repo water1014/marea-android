@@ -160,7 +160,7 @@ private fun ProfileAvatar(uriString: String?, tint: Color, onClick: () -> Unit) 
     }
     Box(
         modifier = Modifier.size(58.dp).clip(CircleShape)
-            .background(Brush.linearGradient(listOf(Color.White, tint, Color(0xFFF4F4F4))))
+            .background(Brush.linearGradient(listOf(Color.White, tint, Color(0xFFFFFFFF))))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
