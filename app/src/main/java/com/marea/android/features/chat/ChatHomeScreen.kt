@@ -131,6 +131,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     var editingId by remember { mutableStateOf<String?>(null) }
     var isSending by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val chatBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
     val scope = rememberCoroutineScope()
     val atBottom by remember {
         derivedStateOf {
@@ -254,6 +255,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     }
 
     Box(Modifier.fillMaxSize().imePadding()) {
+        Box(Modifier.fillMaxSize().com.kyant.backdrop.backdrops.layerBackdrop(chatBackdrop)) {
         ChatWallpaper(chatWallpaper)
         BoxWithConstraints(Modifier.fillMaxSize()) {
                 LazyColumn(
@@ -314,15 +316,21 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     }
                 }
         }
+        }
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .navigationBarsPadding()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 0f),
-                        0.35f to Color.White.copy(alpha = 0.28f),
-                        1f to Color.White.copy(alpha = 0.58f)
-                    )
+                .com.kyant.backdrop.drawBackdrop(
+                    backdrop = chatBackdrop,
+                    shape = { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) },
+                    effects = {
+                        com.kyant.backdrop.effects.vibrancy()
+                        com.kyant.backdrop.effects.blur(2f.dp.toPx())
+                        com.kyant.backdrop.effects.lens(8f.dp.toPx(), 20f.dp.toPx())
+                    },
+                    onDrawSurface = {
+                        drawRect(Color.White.copy(alpha = 0.22f))
+                    }
                 )
                 .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)
         ) {
@@ -386,7 +394,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GlassPill(
-                    wallpaper = wallpaperBitmap,
+                    backdrop = chatBackdrop,
                     shape = RoundedCornerShape(28.dp),
                     modifier = Modifier.weight(1f).clickable { onOpenChatManagement() }
                 ) {
@@ -423,7 +431,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 }
                 Spacer(Modifier.width(8.dp))
                 GlassPill(
-                    wallpaper = wallpaperBitmap,
+                    backdrop = chatBackdrop,
                     shape = RoundedCornerShape(28.dp)
                 ) {
                     Row(
@@ -801,59 +809,25 @@ private fun TopPillIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 
 @Composable
 private fun GlassPill(
-    wallpaper: android.graphics.Bitmap?,
+    backdrop: com.kyant.backdrop.Backdrop,
     shape: RoundedCornerShape,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    var origin by remember { mutableStateOf(IntOffset.Zero) }
-    val density = LocalDensity.current
-    val configuration = LocalConfiguration.current
-    val screenW = configuration.screenWidthDp.dp
-    val screenH = configuration.screenHeightDp.dp
-    val canBlur = Build.VERSION.SDK_INT >= 31
     Box(
-        modifier
-            .onGloballyPositioned {
-                origin = IntOffset(it.positionInRoot().x.toInt(), it.positionInRoot().y.toInt())
+        modifier.com.kyant.backdrop.drawBackdrop(
+            backdrop = backdrop,
+            shape = { shape },
+            effects = {
+                com.kyant.backdrop.effects.vibrancy()
+                com.kyant.backdrop.effects.blur(3f.dp.toPx())
+                com.kyant.backdrop.effects.lens(12f.dp.toPx(), 26f.dp.toPx())
+            },
+            onDrawSurface = {
+                drawRect(Color.White.copy(alpha = 0.20f))
             }
-            .shadow(8.dp, shape, clip = false)
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.14f))
-            .border(
-                1.dp,
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.22f))
-                ),
-                shape
-            )
-    ) {
-        if (wallpaper != null) {
-            val wPx = with(density) { screenW.toPx().toInt() }
-            val hPx = with(density) { screenH.toPx().toInt() }
-            val ox = origin.x
-            val oy = origin.y
-            Image(
-                bitmap = wallpaper.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .layout { measurable, _ ->
-                        val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(wPx, hPx))
-                        layout(0, 0) { placeable.place(-ox, -oy) }
-                    }
-                    .then(
-                        if (canBlur) Modifier.graphicsLayer { renderEffect = BlurEffect(26f, 26f) } else Modifier
-                    )
-            )
-        }
-        Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.04f))
-                )
-            )
         )
+    ) {
         content()
     }
 }
