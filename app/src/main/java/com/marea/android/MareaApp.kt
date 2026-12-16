@@ -7,8 +7,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -36,7 +37,6 @@ import com.marea.android.core.preview.MareaLivePreview
 import com.marea.android.features.chat.MareaChatStyleStore
 import com.marea.android.core.navigation.MareaDrawer
 import com.marea.android.core.navigation.MareaNavigationState
-import com.marea.android.core.navigation.MareaFloatingDock
 import com.marea.android.core.ui.MareaPageHost
 import com.marea.android.design.theme.MareaTheme
 import com.marea.android.design.tokens.MareaColors
@@ -97,6 +97,34 @@ fun MareaApp() {
         }.getOrNull() ?: "—"
     }
 
+    val appPrefs = remember { context.getSharedPreferences("marea_settings", android.content.Context.MODE_PRIVATE) }
+    val versionName = remember { com.marea.android.features.chat.mareaVersionName(context) }
+    var showWhatsNew by remember { mutableStateOf(appPrefs.getString("seen_version", "") != versionName) }
+    if (showWhatsNew) {
+        val release = com.marea.android.features.chat.MareaChangelog.of(versionName)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                appPrefs.edit().putString("seen_version", versionName).apply()
+                showWhatsNew = false
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    appPrefs.edit().putString("seen_version", versionName).apply()
+                    showWhatsNew = false
+                }) { Text("知道了") }
+            },
+            title = { Text("更新说明 · v" + versionName, fontFamily = FontFamily.Serif) },
+            text = {
+                Column {
+                    Text(release.date, fontSize = 12.sp, color = Color(0xFF8C8C8C))
+                    Spacer(Modifier.height(8.dp))
+                    release.notes.take(8).forEach { note ->
+                        Text("· " + note, fontSize = 13.sp)
+                    }
+                }
+            }
+        )
+    }
     MareaTheme {
         ModalNavigationDrawer(
             drawerState = drawerState,
@@ -126,7 +154,7 @@ fun MareaApp() {
             Scaffold(
                 containerColor = MareaColors.Background,
                 topBar = {
-                    if (navigation.currentDestination !in setOf(MareaDestination.CHAT, MareaDestination.CHAT_MANAGEMENT, MareaDestination.CHAT_STYLE, MareaDestination.CHAT_MODEL_SETTINGS, MareaDestination.SETTINGS_APPEARANCE, MareaDestination.SETTINGS_CHAT, MareaDestination.SETTINGS_MEMORY, MareaDestination.SETTINGS_CONNECTIONS, MareaDestination.SETTINGS_NOTIFICATIONS, MareaDestination.SETTINGS_PRIVACY, MareaDestination.SETTINGS_STORAGE, MareaDestination.SETTINGS_ABOUT, MareaDestination.SETTINGS_PROFILE)) {
+                    if (navigation.currentDestination !in setOf(MareaDestination.CHAT, MareaDestination.CHAT_MANAGEMENT, MareaDestination.CHAT_STYLE, MareaDestination.CHAT_MODEL_SETTINGS, MareaDestination.SETTINGS_APPEARANCE, MareaDestination.SETTINGS_CHAT, MareaDestination.SETTINGS_MEMORY, MareaDestination.SETTINGS_CONNECTIONS, MareaDestination.SETTINGS_NOTIFICATIONS, MareaDestination.SETTINGS_PRIVACY, MareaDestination.SETTINGS_STORAGE, MareaDestination.SETTINGS_ABOUT, MareaDestination.SETTINGS_PROFILE, MareaDestination.CHANGELOG)) {
                         CenterAlignedTopAppBar(
                             modifier = Modifier.background(
                                 Brush.verticalGradient(
@@ -155,15 +183,7 @@ fun MareaApp() {
                     }
                 }
             ) { padding ->
-                val dockDestinations = setOf(
-                    MareaDestination.MOMENTS, MareaDestination.DIARY, MareaDestination.CALENDAR,
-                    MareaDestination.LIBRARY, MareaDestination.ARCHIVE, MareaDestination.STUDY,
-                    MareaDestination.GALLERY, MareaDestination.STUDIO, MareaDestination.CONSOLE,
-                    MareaDestination.SETTINGS
-                )
-                val showDock = navigation.currentDestination in dockDestinations
                 Box(Modifier.padding(padding)) {
-                    Box(Modifier.fillMaxSize().padding(bottom = if (showDock) 76.dp else 0.dp)) {
                     MareaPageHost(
                         navigation.currentDestination,
                         onChatBack = { if (navigation.canGoBack) navigation.goBack() else scope.launch { drawerState.open() } },
@@ -186,18 +206,6 @@ fun MareaApp() {
                             if (navigation.canGoBack) navigation.goBack() else navigation.navigateTo(MareaDestination.SETTINGS)
                         }
                     )
-                    }
-                    if (showDock) {
-                        Box(
-                            Modifier.align(Alignment.BottomCenter)
-                                .navigationBarsPadding()
-                                .padding(bottom = 12.dp)
-                        ) {
-                            MareaFloatingDock(navigation.currentDestination) { dest ->
-                                navigation.navigateTo(dest)
-                            }
-                        }
-                    }
                 }
             }
         }
