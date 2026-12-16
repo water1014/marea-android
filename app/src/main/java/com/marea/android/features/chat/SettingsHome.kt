@@ -1,4 +1,5 @@
 package com.marea.android.features.chat
+import com.marea.android.design.glass.mareaGlass
 
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -60,7 +61,7 @@ import kotlinx.coroutines.withContext
 
 private val StInk = Color(0xFF1A1A1A)
 private val StMuted = Color(0xFF8C8C8C)
-private val StBackground = Color(0xFFFFFFFF)
+private val StBackground = Color.Transparent
 private val StCardBg = Color(0xFFFFFFFF)
 private val StIconBg = Color(0xFFF0F0F0)
 private val StIconTint = Color(0xFF45443F)
@@ -147,15 +148,10 @@ private fun SettingsGroupLabel(title: String) {
 
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = StCardBg,
-        shadowElevation = 1.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0F0F0))
-    ) {
-        Column(content = content)
-    }
+    Column(
+        modifier = Modifier.fillMaxWidth().mareaGlass(RoundedCornerShape(18.dp)),
+        content = content
+    )
 }
 
 @Composable
@@ -181,12 +177,8 @@ private fun SettingsProfileCard(
             }.getOrNull()
         }
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = StCardBg,
-        shadowElevation = 1.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0F0F0))
+    Box(
+        Modifier.fillMaxWidth().mareaGlass(RoundedCornerShape(22.dp))
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onEditClick).padding(horizontal = 16.dp, vertical = 16.dp),
