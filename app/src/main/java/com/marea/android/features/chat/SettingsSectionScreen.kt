@@ -1,4 +1,5 @@
 package com.marea.android.features.chat
+import com.marea.android.design.glass.mareaGlass
 
 import android.content.Intent
 import android.net.Uri
@@ -41,7 +42,7 @@ import java.util.Locale
 private val SettingsInk = Color(0xFF1A1A1A)
 private val SettingsMuted = Color(0xFF8C8C8C)
 private val SettingsLine = Color(0xFFEFEFEF)
-private val SettingsBg = Color(0xFFFFFFFF)
+private val SettingsBg = Color.Transparent
 private val SettingsCardBg = Color(0xFFFFFFFF)
 
 @Composable
@@ -155,15 +156,10 @@ fun SettingsSectionScreen(
 
 @Composable
 private fun SettingsCardBox(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = SettingsCardBg,
-        shadowElevation = 1.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF0F0F0))
-    ) {
-        Column(content = content)
-    }
+    Column(
+        modifier = Modifier.fillMaxWidth().mareaGlass(RoundedCornerShape(18.dp)),
+        content = content
+    )
 }
 
 @Composable
