@@ -1,4 +1,11 @@
 package com.marea.android.features.chat
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.Backdrop
 
 import android.content.Context
 import androidx.compose.ui.unit.IntOffset
@@ -131,7 +138,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     var editingId by remember { mutableStateOf<String?>(null) }
     var isSending by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val chatBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+    val chatBackdrop = rememberLayerBackdrop()
     val scope = rememberCoroutineScope()
     val atBottom by remember {
         derivedStateOf {
@@ -255,7 +262,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     }
 
     Box(Modifier.fillMaxSize().imePadding()) {
-        Box(Modifier.fillMaxSize().com.kyant.backdrop.backdrops.layerBackdrop(chatBackdrop)) {
+        Box(Modifier.fillMaxSize().layerBackdrop(chatBackdrop)) {
         ChatWallpaper(chatWallpaper)
         BoxWithConstraints(Modifier.fillMaxSize()) {
                 LazyColumn(
@@ -320,13 +327,13 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .navigationBarsPadding()
-                .com.kyant.backdrop.drawBackdrop(
+                .drawBackdrop(
                     backdrop = chatBackdrop,
                     shape = { RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) },
                     effects = {
-                        com.kyant.backdrop.effects.vibrancy()
-                        com.kyant.backdrop.effects.blur(2f.dp.toPx())
-                        com.kyant.backdrop.effects.lens(8f.dp.toPx(), 20f.dp.toPx())
+                        vibrancy()
+                        blur(2f.dp.toPx())
+                        lens(8f.dp.toPx(), 20f.dp.toPx())
                     },
                     onDrawSurface = {
                         drawRect(Color.White.copy(alpha = 0.22f))
@@ -809,19 +816,19 @@ private fun TopPillIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 
 @Composable
 private fun GlassPill(
-    backdrop: com.kyant.backdrop.Backdrop,
+    backdrop: Backdrop,
     shape: RoundedCornerShape,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     Box(
-        modifier.com.kyant.backdrop.drawBackdrop(
+        modifier.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                com.kyant.backdrop.effects.vibrancy()
-                com.kyant.backdrop.effects.blur(3f.dp.toPx())
-                com.kyant.backdrop.effects.lens(12f.dp.toPx(), 26f.dp.toPx())
+                vibrancy()
+                blur(3f.dp.toPx())
+                lens(12f.dp.toPx(), 26f.dp.toPx())
             },
             onDrawSurface = {
                 drawRect(Color.White.copy(alpha = 0.20f))
