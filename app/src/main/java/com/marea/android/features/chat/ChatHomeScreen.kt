@@ -551,6 +551,8 @@ private fun MareaMessageBlock(
     val st = MareaChatStyleStore.style
     val bubble = if (isUser) st.user else st.assistant
     val meta = st.meta
+    val plain = MareaChatOptions.bubbleMode == 1
+    val parts = if (!isUser && MareaChatOptions.replyMode == 1) splitReplyText(message.text) else listOf(message.text)
     Column(
         Modifier.fillMaxWidth().padding(top = 12.dp),
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
@@ -567,19 +569,18 @@ private fun MareaMessageBlock(
             }
         }
         Spacer(Modifier.height(5.dp))
-        MareaDashedDivider(meta.lineColor)
-        Spacer(Modifier.height(7.dp))
+        if (!plain) {
+            MareaDashedDivider(meta.lineColor)
+            Spacer(Modifier.height(7.dp))
+        }
         MareaReasoning(message)
-        Surface(
-            Modifier.widthIn(max = containerWidth * bubble.maxWidth).combinedClickable(
-                onClick = {},
-                onLongClick = onLongClick
-            ),
-            shape = RoundedCornerShape(bubble.radius.dp),
-            color = bubble.background,
-            shadowElevation = bubble.shadow.dp
-        ) {
-            Column {
+        if (plain) {
+            Column(
+                Modifier.widthIn(max = containerWidth * 0.86f).combinedClickable(
+                    onClick = {},
+                    onLongClick = onLongClick
+                )
+            ) {
                 if (!message.imageUri.isNullOrBlank()) {
                     MareaChatImage(message.imageUri)
                 }
@@ -587,12 +588,43 @@ private fun MareaMessageBlock(
                     SelectionContainer {
                         Text(
                             message.text,
-                            Modifier.padding(horizontal = bubble.paddingH.dp, vertical = bubble.paddingV.dp),
+                            Modifier.padding(horizontal = 2.dp, vertical = 4.dp),
                             fontSize = bubble.fontSize.sp,
                             color = bubble.text,
                             fontFamily = MareaSerif,
                             lineHeight = bubble.lineHeight.sp
                         )
+                    }
+                }
+            }
+        } else {
+            parts.forEachIndexed { partIndex, part ->
+                if (partIndex > 0) Spacer(Modifier.height(6.dp))
+                Surface(
+                    Modifier.widthIn(max = containerWidth * bubble.maxWidth).combinedClickable(
+                        onClick = {},
+                        onLongClick = onLongClick
+                    ),
+                    shape = RoundedCornerShape(bubble.radius.dp),
+                    color = bubble.background,
+                    shadowElevation = bubble.shadow.dp
+                ) {
+                    Column {
+                        if (partIndex == 0 && !message.imageUri.isNullOrBlank()) {
+                            MareaChatImage(message.imageUri)
+                        }
+                        if (part.isNotBlank()) {
+                            SelectionContainer {
+                                Text(
+                                    part,
+                                    Modifier.padding(horizontal = bubble.paddingH.dp, vertical = bubble.paddingV.dp),
+                                    fontSize = bubble.fontSize.sp,
+                                    color = bubble.text,
+                                    fontFamily = MareaSerif,
+                                    lineHeight = bubble.lineHeight.sp
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -772,6 +804,27 @@ private fun ChatWallpaper(uriString: String?) {
     } else {
         Box(Modifier.fillMaxSize().background(Color(0xFFFBFBF9)))
     }
+}
+
+/** 像 QQ/微信那样把长回复拆成几句几个气泡；短句、代码块、含标签的原文不拆。 */
+private fun splitReplyText(text: String): List<String> {
+    val trimmed = text.trim()
+    if (trimmed.length < 60) return listOf(trimmed)
+    if (trimmed.contains("```") || trimmed.contains('<')) return listOf(trimmed)
+    val chunks = mutableListOf<String>()
+    val buffer = StringBuilder()
+    trimmed.forEach { char ->
+        buffer.append(char)
+        if (char == '
+' || char in "。！？!?～…") {
+            val piece = buffer.toString().trim()
+            if (piece.isNotBlank()) chunks.add(piece)
+            buffer.clear()
+        }
+    }
+    val rest = buffer.toString().trim()
+    if (rest.isNotBlank()) chunks.add(rest)
+    return if (chunks.isEmpty()) listOf(trimmed) else chunks
 }
 
 private fun dayKeyOf(at: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(at))
