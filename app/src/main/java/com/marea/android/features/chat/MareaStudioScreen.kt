@@ -81,12 +81,12 @@ fun MareaStudioScreen(onBack: () -> Unit = {}) {
         Spacer(Modifier.height(10.dp))
         Text("样式源码", color = StudioMuted, fontSize = 11.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(6.dp))
-        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFF6F5F2)) {
+        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFF4F4F4)) {
             BasicTextField(
                 value = text,
                 onValueChange = { text = it; note = "" },
                 modifier = Modifier.fillMaxWidth().padding(12.dp),
-                textStyle = TextStyle(fontSize = 12.sp, lineHeight = 18.sp, color = Color(0xFF33322F), fontFamily = FontFamily.Monospace),
+                textStyle = TextStyle(fontSize = 12.sp, lineHeight = 18.sp, color = Color(0xFF333333), fontFamily = FontFamily.Monospace),
                 minLines = 16
             )
         }
