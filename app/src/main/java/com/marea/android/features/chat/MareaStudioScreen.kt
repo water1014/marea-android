@@ -81,7 +81,7 @@ fun MareaStudioScreen(onBack: () -> Unit = {}) {
         Spacer(Modifier.height(10.dp))
         Text("样式源码", color = StudioMuted, fontSize = 11.sp, letterSpacing = 1.sp)
         Spacer(Modifier.height(6.dp))
-        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFF4F4F4)) {
+        Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFFFFFFF)) {
             BasicTextField(
                 value = text,
                 onValueChange = { text = it; note = "" },
