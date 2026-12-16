@@ -422,6 +422,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 }
             }
         }
+        }
     }
     selectedMessage?.let { message ->
         AlertDialog(
