@@ -19,7 +19,7 @@ import com.marea.android.design.theme.MareaSerif
 
 @Composable
 fun MareaAppearanceScreen() {
-    Column(Modifier.fillMaxSize()..padding(horizontal = 22.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
         Spacer(Modifier.height(22.dp))
         Text("APP WIDE", fontSize = 9.sp, letterSpacing = 1.8.sp, color = Color(0xFF9A9A9A))
         Spacer(Modifier.height(14.dp))
