@@ -183,7 +183,8 @@ fun MareaApp() {
                     }
                 }
             ) { padding ->
-                Box(Modifier.padding(padding)) {
+                val edgeToEdge = navigation.currentDestination == MareaDestination.CHAT
+                Box(if (edgeToEdge) Modifier.fillMaxSize() else Modifier.padding(padding)) {
                     MareaPageHost(
                         navigation.currentDestination,
                         onChatBack = { if (navigation.canGoBack) navigation.goBack() else scope.launch { drawerState.open() } },
