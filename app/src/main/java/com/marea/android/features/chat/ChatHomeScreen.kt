@@ -353,7 +353,6 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 }
             }
         }
-        }
         Box(
             Modifier.align(Alignment.TopCenter).statusBarsPadding().fillMaxWidth()
         ) {
