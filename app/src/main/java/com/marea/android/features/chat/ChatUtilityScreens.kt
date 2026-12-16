@@ -1,4 +1,5 @@
 package com.marea.android.features.chat
+import com.marea.android.design.glass.mareaGlass
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,7 +66,7 @@ fun ChatModelSettingsScreen(onBack: () -> Unit = {}) {
     var saved by remember { mutableStateOf(false) }
 
     Column(
-        Modifier.fillMaxSize().background(Color.White).imePadding()
+        Modifier.fillMaxSize().imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp)
     ) {
@@ -327,13 +328,8 @@ private fun ModelGroupLabel(title: String) {
 
 @Composable
 private fun ModelCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-        shadowElevation = 1.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, CardEdge)
-    ) {
-        Column(content = content)
-    }
+    Column(
+        modifier = Modifier.fillMaxWidth().mareaGlass(RoundedCornerShape(18.dp)),
+        content = content
+    )
 }
