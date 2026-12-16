@@ -39,8 +39,8 @@ data class MareaChatStyle(
 object MareaChatStyleParser {
     val defaultSource: String = listOf(
         ".bubble-user {",
-        "    background: #F1EFEA;",
-        "    color: #2A2A28;",
+        "    background: #F0F0F0;",
+        "    color: #1C1C1C;",
         "    radius: 22px;",
         "    padding: 10px 15px;",
         "    font-size: 15px;",
@@ -51,7 +51,7 @@ object MareaChatStyleParser {
         "",
         ".bubble-assistant {",
         "    background: #FFFFFF;",
-        "    color: #2A2A28;",
+        "    color: #1C1C1C;",
         "    radius: 22px;",
         "    padding: 10px 15px;",
         "    font-size: 15px;",
@@ -64,7 +64,7 @@ object MareaChatStyleParser {
         "    name-size: 13px;",
         "    name-color: #55534F;",
         "    time-size: 9px;",
-        "    time-color: #9C9A94;",
+        "    time-color: #9A9A9A;",
         "    line-color: #CFCDC6;",
         "    avatar-size: 34px;",
         "    avatar-radius: 10px;",
@@ -127,8 +127,8 @@ object MareaChatStyleParser {
     fun parse(source: String): MareaChatStyle {
         val blocks = runCatching { blocks(source) }.getOrDefault(emptyMap())
         val baseUser = ChatBubbleStyle(
-            background = Color(0xFFF1EFEA),
-            text = Color(0xFF2A2A28),
+            background = Color(0xFFF0F0F0),
+            text = Color(0xFF1C1C1C),
             radius = 22f,
             paddingH = 15f,
             paddingV = 10f,
@@ -143,7 +143,7 @@ object MareaChatStyleParser {
             nameSize = 13f,
             nameColor = Color(0xFF55534F),
             timeSize = 9f,
-            timeColor = Color(0xFF9C9A94),
+            timeColor = Color(0xFF9A9A9A),
             lineColor = Color(0xFFCFCDC6),
             avatarSize = 34f,
             avatarRadius = 10f,
