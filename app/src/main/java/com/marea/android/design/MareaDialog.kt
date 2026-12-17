@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,17 +31,11 @@ import androidx.compose.ui.unit.sp
 fun MareaDialogFrame(
     title: String,
     onDismiss: () -> Unit,
-    actions: @Composable Row.() -> Unit,
+    actions: @Composable RowScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center
-        ) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
             Column(
                 Modifier.fillMaxWidth().widthIn(max = 460.dp)
                     .shadow(22.dp, RoundedCornerShape(26.dp), ambientColor = Color(0x26343A43))
@@ -53,12 +48,8 @@ fun MareaDialogFrame(
                 Spacer(Modifier.height(18.dp))
                 content()
                 Spacer(Modifier.height(18.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = actions
-                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically, content = actions)
             }
         }
     }
