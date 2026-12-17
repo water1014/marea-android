@@ -331,8 +331,7 @@ private fun DiaryReadScreen(entry: MareaDiaryEntry, onBack: () -> Unit, onEdit: 
 
 @Composable
 private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
-    onSave: (String, String, String, List<MareaDiaryMedia>) -> Unit, onDelete: (() -> Unit)?,
-    onMediaOpen: (MareaDiaryMedia) -> Unit) {
+    onSave: (String, String, String, List<MareaDiaryMedia>) -> Unit, onDelete: (() -> Unit)?) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title ?: "") }
     var body by remember(initial?.id) { mutableStateOf(initial?.body ?: "") }
     var tag by remember(initial?.id) { mutableStateOf(initial?.tag ?: "日常") }
@@ -390,7 +389,7 @@ private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
                 }
                 if (media.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    DiaryMediaGrid(media, compact = true, onRemove = { item -> media.remove(item) }, onImageOpen = onMediaOpen)
+                    DiaryMediaGrid(media, compact = true, onRemove = { item -> media.remove(item) })
                     Spacer(Modifier.height(8.dp))
                     Text("已选择 ${media.size}/9", color = DiaryMuted, fontSize = 11.sp)
                 }
