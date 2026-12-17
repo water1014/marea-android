@@ -1,11 +1,23 @@
 package com.marea.android.features.chat
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -37,7 +49,8 @@ private val DiaryInk = Color(0xFF202124)
 private val DiaryMuted = Color(0xFF858A90)
 private val DiaryLine = Color(0x33858A90)
 
-data class MareaDiaryEntry(val id: String, val title: String, val body: String, val tag: String, val at: Long)
+data class MareaDiaryAttachment(val id: String, val uri: String, val name: String, val mimeType: String)
+data class MareaDiaryEntry(val id: String, val title: String, val body: String, val tag: String, val at: Long, val attachments: List<MareaDiaryAttachment> = emptyList())
 
 object MareaDiaryStore {
     private const val PREFS = "marea_diary"
@@ -56,7 +69,14 @@ object MareaDiaryStore {
                     val item = array.getJSONObject(i)
                     add(MareaDiaryEntry(item.optString("id").ifBlank { UUID.randomUUID().toString() },
                         item.optString("title"), item.optString("body"), item.optString("tag").ifBlank { "日常" },
-                        item.optLong("at", System.currentTimeMillis())))
+                        item.optLong("at", System.currentTimeMillis()),
+                        buildList {
+                            val files = item.optJSONArray("attachments") ?: JSONArray()
+                            for (j in 0 until files.length()) {
+                                val file = files.optJSONObject(j) ?: continue
+                                add(MareaDiaryAttachment(file.optString("id"), file.optString("uri"), file.optString("name"), file.optString("mimeType")))
+                            }
+                        }))
                 }
             }
         }.getOrDefault(emptyList())
@@ -66,7 +86,8 @@ object MareaDiaryStore {
     private fun persist(context: Context) {
         val array = JSONArray()
         entries.forEach { array.put(JSONObject().put("id", it.id).put("title", it.title)
-            .put("body", it.body).put("tag", it.tag).put("at", it.at)) }
+            .put("body", it.body).put("tag", it.tag).put("at", it.at)
+            .put("attachments", JSONArray().apply { it.attachments.forEach { file -> put(JSONObject().put("id", file.id).put("uri", file.uri).put("name", file.name).put("mimeType", file.mimeType)) } })) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
     }
     fun save(context: Context, entry: MareaDiaryEntry) {
@@ -193,10 +214,10 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
             onDelete = { MareaDiaryStore.remove(context, selectedEntry!!.id); selectedEntry = null; page = "list" })
     } else if (page == "edit") {
         DiaryEditorScreen(editing, onBack = { page = if (editing == null) "list" else "read" },
-            onSave = { title, body, selectedTag ->
+            onSave = { title, body, selectedTag, attachments ->
                 val base = editing
                 val savedEntry = MareaDiaryEntry(base?.id ?: UUID.randomUUID().toString(),
-                    title, body, selectedTag, base?.at ?: System.currentTimeMillis())
+                    title, body, selectedTag, base?.at ?: System.currentTimeMillis(), attachments)
                 MareaDiaryStore.save(context, savedEntry)
                 selectedEntry = savedEntry; editing = savedEntry; page = "read"
             },
@@ -241,6 +262,10 @@ private fun DiaryFeedCard(
             Text(entry.body.ifBlank { " " }, color = Color(0xFF343434), fontSize = 17.sp,
                 lineHeight = 27.sp)
         }
+        if (entry.attachments.isNotEmpty()) {
+            DiaryAttachmentGallery(entry.attachments, compact = true)
+            Spacer(Modifier.height(10.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("◷  $date  ·  #$floor", color = Color(0xFFB0B0B0), fontSize = 11.sp,
                 modifier = Modifier.clickable(onClick = onOpen))
@@ -283,6 +308,10 @@ private fun DiaryReadScreen(entry: MareaDiaryEntry, onBack: () -> Unit, onEdit: 
                 Spacer(Modifier.height(26.dp)); Box(Modifier.fillMaxWidth().height(1.dp).background(DiaryLine))
                 Spacer(Modifier.height(24.dp))
                 Text(entry.body, color = DiaryInk, fontSize = 15.sp, lineHeight = 29.sp)
+                if (entry.attachments.isNotEmpty()) {
+                    Spacer(Modifier.height(28.dp))
+                    DiaryAttachmentGallery(entry.attachments)
+                }
             }
         }
     }
@@ -290,17 +319,27 @@ private fun DiaryReadScreen(entry: MareaDiaryEntry, onBack: () -> Unit, onEdit: 
 
 @Composable
 private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
-    onSave: (String, String, String) -> Unit, onDelete: (() -> Unit)?) {
+    onSave: (String, String, String, List<MareaDiaryAttachment>) -> Unit, onDelete: (() -> Unit)?) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title ?: "") }
     var body by remember(initial?.id) { mutableStateOf(initial?.body ?: "") }
     var tag by remember(initial?.id) { mutableStateOf(initial?.tag ?: "日常") }
+    val context = LocalContext.current
+    val attachments = remember(initial?.id) { mutableStateListOf<MareaDiaryAttachment>().apply { addAll(initial?.attachments ?: emptyList()) } }
+    val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { uri ->
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val name = runCatching { context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } }.getOrNull() ?: "附件"
+            val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+            if (attachments.none { it.uri == uri.toString() }) attachments.add(MareaDiaryAttachment(UUID.randomUUID().toString(), uri.toString(), name, mime))
+        }
+    }
     val today = remember { SimpleDateFormat("yyyy年 MM月 dd日", Locale.CHINESE).format(Date()) }
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
         Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("‹  返回", color = DiaryInk, fontSize = 15.sp) }
             Spacer(Modifier.weight(1f))
             if (onDelete != null) TextButton(onClick = onDelete) { Text("删除", color = Color(0xFF9A5A55), fontSize = 13.sp) }
-            TextButton(onClick = { if (title.isNotBlank() || body.isNotBlank()) onSave(title.trim(), body.trim(), tag) }) {
+            TextButton(onClick = { if (title.isNotBlank() || body.isNotBlank() || attachments.isNotEmpty()) onSave(title.trim(), body.trim(), tag, attachments.toList()) }) {
                 Text("完成", color = DiaryInk, fontSize = 14.sp)
             }
         }
@@ -324,9 +363,65 @@ private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
                     }
                 }
                 Spacer(Modifier.height(26.dp))
-                BasicTextField(body, { body = it }, Modifier.fillMaxWidth().heightIn(min = 300.dp),
+                BasicTextField(body, { body = it }, Modifier.fillMaxWidth().heightIn(min = 220.dp),
                     textStyle = TextStyle(color = DiaryInk, fontSize = 15.sp, lineHeight = 29.sp),
                     decorationBox = { inner -> Box { if (body.isEmpty()) Text("把今天的心情、遇见的人，或不想忘记的瞬间写在这里……", color = DiaryMuted, fontSize = 14.sp, lineHeight = 27.sp); inner() } })
+                Spacer(Modifier.height(28.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("附件", color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 17.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("添加图片、视频或文件  ＋", color = DiaryMuted, fontSize = 12.sp,
+                        modifier = Modifier.clickable { attachmentPicker.launch(arrayOf("*/*")) }.padding(vertical = 8.dp))
+                }
+                if (attachments.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    DiaryAttachmentGallery(attachments, compact = true)
+                    attachments.toList().forEach { file ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(file.name, color = DiaryInk, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text("移除", color = DiaryMuted, fontSize = 12.sp,
+                                modifier = Modifier.clickable { attachments.remove(file) }.padding(8.dp))
+                        }
+                    }
+                }
+
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun DiaryAttachmentGallery(attachments: List<MareaDiaryAttachment>, compact: Boolean = false) {
+    val context = LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        attachments.chunked(if (compact) 3 else 2).forEach { rowFiles ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowFiles.forEach { file ->
+                    val image = file.mimeType.startsWith("image/")
+                    val video = file.mimeType.startsWith("video/")
+                    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file.uri) {
+                        if (image) value = withContext(Dispatchers.IO) {
+                            runCatching { context.contentResolver.openInputStream(Uri.parse(file.uri))?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
+                        }
+                    }
+                    Box(Modifier.weight(1f).height(if (compact) 104.dp else 150.dp)
+                        .clip(RoundedCornerShape(6.dp)).background(Color(0xFFF0F0EF))
+                        .clickable {
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(file.uri), file.mimeType)
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                context.startActivity(intent)
+                            }
+                        }, contentAlignment = Alignment.Center) {
+                        if (bitmap != null) Image(bitmap!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (video) "▶" else if (image) "▧" else "▤", color = DiaryMuted, fontSize = 25.sp)
+                            Text(file.name, color = DiaryMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                repeat((if (compact) 3 else 2) - rowFiles.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
