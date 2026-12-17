@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.widget.MediaController
+import android.widget.VideoView
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +41,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -405,6 +408,9 @@ private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
 @Composable
 private fun DiaryImageViewer(media: MareaDiaryMedia, onBack: () -> Unit) {
     val context = LocalContext.current
+    val isVideo = media.mimeType.startsWith("video/")
+    var videoView by remember(media.uri) { mutableStateOf<VideoView?>(null) }
+    DisposableEffect(media.uri) { onDispose { videoView?.stopPlayback() } }
     BackHandler(onBack = onBack)
     var scale by remember(media.uri) { mutableFloatStateOf(1f) }
     var offsetX by remember(media.uri) { mutableFloatStateOf(0f) }
@@ -420,7 +426,7 @@ private fun DiaryImageViewer(media: MareaDiaryMedia, onBack: () -> Unit) {
                 val uri = Uri.parse(media.uri)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                val sample = maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / 2400)
+                val sample = maxOf(1, kotlin.math.ceil(maxOf(bounds.outWidth, bounds.outHeight) / 2400.0).toInt())
                 val options = BitmapFactory.Options().apply { inSampleSize = sample }
                 context.contentResolver.openInputStream(uri)?.use {
                     BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()
@@ -432,12 +438,24 @@ private fun DiaryImageViewer(media: MareaDiaryMedia, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("‹", color = Color.White, fontSize = 32.sp, modifier = Modifier.clickable(onClick = onBack).padding(end = 20.dp))
             Spacer(Modifier.weight(1f))
-            Text(if (scale > 1f) "双指缩放 · " + (scale * 100).toInt() + "%" else "照片", color = Color(0xFFBBBBBB), fontSize = 12.sp)
+            Text(if (isVideo) "视频" else if (scale > 1f) "双指缩放 · " + (scale * 100).toInt() + "%" else "照片", color = Color(0xFFBBBBBB), fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             Text("重置", color = Color(0xFFBBBBBB), fontSize = 12.sp, modifier = Modifier.clickable { scale = 1f; offsetX = 0f; offsetY = 0f })
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (bitmap != null) {
+            if (isVideo) {
+                AndroidView(
+                    factory = { ctx ->
+                        VideoView(ctx).apply {
+                            videoView = this
+                            setVideoURI(Uri.parse(media.uri))
+                            setMediaController(MediaController(ctx))
+                            setOnPreparedListener { player -> player.isLooping = false; start() }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                )
+            } else if (bitmap != null) {
                 Image(bitmap = bitmap!!, contentDescription = null,
                     modifier = Modifier.fillMaxWidth().graphicsLayer {
                         scaleX = scale; scaleY = scale; translationX = offsetX; translationY = offsetY
@@ -508,7 +526,7 @@ private fun DiaryMediaGrid(
                             .clip(RoundedCornerShape(5.dp))
                             .background(Color(0xFFE9E9E8))
                             .clickable {
-                                if (image && onImageOpen != null) {
+                                if ((image || video) && onImageOpen != null) {
                                     onImageOpen(file)
                                 } else {
                                     runCatching {
