@@ -34,10 +34,10 @@ var mareaAppMaterial by mutableStateOf(0)
 val MareaAppMaterials = listOf("液态玻璃", "磨砂", "清透", "实体白卡")
 val MareaAppTones = listOf("雾白", "淡蓝", "淡粉", "淡灰")
 private val ToneTriples = listOf(
-    Triple(0xFFF3F5F8, 0xFFEDF0F4, 0xFFF7F7F9),
-    Triple(0xFFEAF2FB, 0xFFE2ECF7, 0xFFF2F6FB),
-    Triple(0xFFFBF0F3, 0xFFF7E9EE, 0xFFFCF5F6),
-    Triple(0xFFF2F2F2, 0xFFE8E8E8, 0xFFF6F6F6)
+    Triple(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF),
+    Triple(0xFFEEF3FA, 0xFFEEF3FA, 0xFFEEF3FA),
+    Triple(0xFFFAF0F3, 0xFFFAF0F3, 0xFFFAF0F3),
+    Triple(0xFFF3F3F3, 0xFFF3F3F3, 0xFFF3F3F3)
 )
 
 /**
@@ -73,26 +73,6 @@ fun MareaGlassWallpaper(modifier: Modifier = Modifier) {
             Brush.verticalGradient(
                 listOf(Color(tone.first), Color(tone.second), Color(tone.third))
             )
-        )
-        drawCircle(
-            color = Color(0x40C9D8E8),
-            radius = size.width * 0.85f,
-            center = Offset(size.width * 0.05f, size.height * 0.08f)
-        )
-        drawCircle(
-            color = Color(0x33B9C9DA),
-            radius = size.width * 0.65f,
-            center = Offset(size.width * 1.02f, size.height * 0.38f)
-        )
-        drawCircle(
-            color = Color(0x2ED8D4CC),
-            radius = size.width * 0.75f,
-            center = Offset(size.width * 0.25f, size.height * 0.95f)
-        )
-        drawCircle(
-            color = Color(0x26FFFFFF),
-            radius = size.width * 0.5f,
-            center = Offset(size.width * 0.7f, size.height * 0.68f)
         )
     }
 }
