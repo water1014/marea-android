@@ -1,6 +1,10 @@
 package com.marea.android.features.chat
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -60,6 +64,8 @@ data class MareaApiConfig(
 data class MareaTestResult(val message: String, val workingBaseUrl: String?)
 
 data class MareaChatResult(val content: String, val reasoning: String?, val usageNote: String?)
+
+data class MareaApiMessage(val fromUser: Boolean, val text: String, val imageUri: String? = null)
 
 object MareaApi {
     private const val PREFS = "marea_gpt_chat"
@@ -231,7 +237,8 @@ object MareaApi {
     suspend fun stream(
         cfg: MareaApiConfig,
         systemPrompt: String,
-        history: List<Pair<Boolean, String>>,
+        history: List<MareaApiMessage>,
+        context: Context,
         onDelta: (content: String, reasoning: String) -> Unit
     ): MareaChatResult = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
@@ -239,9 +246,7 @@ object MareaApi {
         if (systemPrompt.isNotBlank()) {
             messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
         }
-        history.forEach { (fromUser, text) ->
-            messages.put(JSONObject().put("role", if (fromUser) "user" else "assistant").put("content", text))
-        }
+        history.forEach { message -> appendHistoryMessage(messages, context, cfg, message) }
         val body = JSONObject()
             .put("model", cfg.model)
             .put("messages", messages)
@@ -299,6 +304,46 @@ object MareaApi {
         }
     }
 
+
+    private fun imageDataUrl(context: Context, uriString: String): String {
+        val uri = Uri.parse(uriString)
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            ?: throw IllegalStateException("无法读取图片，请重新选择")
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IllegalStateException("图片格式无法识别，请换一张图片")
+        var sample = 1
+        while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > 1600) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: throw IllegalStateException("图片读取失败，请重新选择")
+        try {
+            val output = ByteArrayOutputStream()
+            if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, output)) throw IllegalStateException("图片压缩失败")
+            val bytes = output.toByteArray()
+            if (bytes.size > 5 * 1024 * 1024) throw IllegalStateException("图片压缩后仍超过 5 MB，请选择较小的图片")
+            return "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+        } finally { bitmap.recycle() }
+    }
+
+    private fun appendHistoryMessage(messages: JSONArray, context: Context, cfg: MareaApiConfig, message: MareaApiMessage) {
+        val role = if (message.fromUser) "user" else "assistant"
+        val imageUri = message.imageUri
+        if (!message.fromUser || imageUri.isNullOrBlank()) {
+            messages.put(JSONObject().put("role", role).put("content", message.text))
+            return
+        }
+        if (cfg.provider == MareaProvider.OPENCODE) {
+            val note = "[图片未传入模型：OpenCode Go 当前 Chat Completions 接口不接受标准 image_url 图片块。请改用支持视觉输入的 DeepSeek deepseek-flash 或其他视觉模型。]"
+            messages.put(JSONObject().put("role", role).put("content", (message.text.ifBlank { "请查看我发送的图片。" }) + "\n" + note))
+            return
+        }
+        val parts = JSONArray()
+        parts.put(JSONObject().put("type", "text").put("text", message.text.ifBlank { "请查看这张图片并描述你看到的内容。" }))
+        parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", imageDataUrl(context, imageUri)).put("detail", "auto")))
+        messages.put(JSONObject().put("role", role).put("content", parts))
+    }
+
     private fun usageLine(usage: JSONObject?, ms: Long): String {
         val prompt = usage?.optInt("prompt_tokens", 0) ?: 0
         val done = usage?.optInt("completion_tokens", 0) ?: 0
@@ -315,16 +360,15 @@ object MareaApi {
     suspend fun chat(
         cfg: MareaApiConfig,
         systemPrompt: String,
-        history: List<Pair<Boolean, String>>
+        history: List<MareaApiMessage>,
+        context: Context
     ): MareaChatResult = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
         val messages = JSONArray()
         if (systemPrompt.isNotBlank()) {
             messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
         }
-        history.forEach { (fromUser, text) ->
-            messages.put(JSONObject().put("role", if (fromUser) "user" else "assistant").put("content", text))
-        }
+        history.forEach { message -> appendHistoryMessage(messages, context, cfg, message) }
         val body = JSONObject()
             .put("model", cfg.model)
             .put("messages", messages)
