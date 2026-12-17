@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.glass.mareaGlass
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -135,6 +136,9 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
     var commentFor by remember { mutableStateOf<String?>(null) }
     var commentDraft by remember { mutableStateOf("") }
     var commentAuthorPartner by remember { mutableStateOf(false) }
+    var aiWriting by remember { mutableStateOf(false) }
+    var aiHint by remember { mutableStateOf("") }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     val all = MareaMomentsStore.items
     val shown = all.filter { moment ->
@@ -153,11 +157,41 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
         ) {
             MoCircleButton { onBack() }
             Spacer(Modifier.weight(1f))
+            TextButton(onClick = {
+                if (aiWriting) return@TextButton
+                val cfg = MareaApi.load(context)
+                if (!cfg.isReady) {
+                    aiHint = "先在模型页接好 API，他才能自己写。"
+                    return@TextButton
+                }
+                aiWriting = true
+                aiHint = ""
+                scope.launch {
+                    try {
+                        val recent = all.take(3).joinToString(" / ") { it.text.take(30) }
+                        val prompt = MareaApi.systemPrompt(context) +
+                            "\n\n你现在要在双人空间里发一条动态。只输出正文：1 到 3 句中文口语，像你自己在说话，不要引号、不要解释、不要标题、不要表情符号。"
+                        val ask = "写一条此刻的动态。" + if (recent.isNotBlank()) "最近发生的事：$recent" else ""
+                        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            MareaApi.stream(cfg, prompt, listOf(true to ask)) { _, _ -> }
+                        }
+                        val text = result.content.trim().removeSurrounding(""")
+                        if (text.isNotBlank()) MareaMomentsStore.publish(context, text, null, "partner")
+                        else aiHint = "他没写出内容，再点一次。"
+                    } catch (error: Exception) {
+                        aiHint = "写失败了：" + (error.message ?: "网络问题")
+                    }
+                    aiWriting = false
+                }
+            }) { Text(if (aiWriting) "他在写…" else "让他写", color = MoInk, fontSize = 13.sp) }
             MoCircleButton(Icons.Outlined.Search) { showSearch = !showSearch; if (!showSearch) query = "" }
             Spacer(Modifier.width(10.dp))
             MoCircleButton(Icons.Outlined.Add) { editingMoment = null; showComposer = true }
         }
 
+        if (aiHint.isNotBlank()) {
+            Text(aiHint, color = MoMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
+        }
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 40.dp)
@@ -223,12 +257,7 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
             }
 
             items(shown, key = { it.id }) { moment ->
-                Column(
-                    Modifier.fillMaxWidth().combinedClickable(
-                        onClick = {},
-                        onLongClick = { menuFor = moment }
-                    ).padding(vertical = 14.dp)
-                ) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val isPartner = moment.author == "partner"
                         MoAvatar(context, if (isPartner) partnerAvatar else myAvatar, if (isPartner) partnerName else myName, 42)
@@ -240,6 +269,9 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
                             }
                         }
                         Text(moTime(moment.at), color = MoFaint, fontSize = 11.sp)
+                        TextButton(onClick = { menuFor = moment }, contentPadding = PaddingValues(0.dp)) {
+                            Text("⋯", color = MoMuted, fontSize = 15.sp)
+                        }
                     }
                     if (moment.text.isNotBlank()) {
                         Spacer(Modifier.height(10.dp))
