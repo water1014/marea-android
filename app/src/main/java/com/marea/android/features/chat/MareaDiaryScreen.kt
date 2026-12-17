@@ -115,6 +115,7 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
     var page by remember { mutableStateOf("list") }
     var selectedEntry by remember { mutableStateOf<MareaDiaryEntry?>(null) }
     var selectedMedia by remember { mutableStateOf<MareaDiaryMedia?>(null) }
+    var mediaReturnPage by remember { mutableStateOf("list") }
     val liked = remember { mutableStateListOf<String>() }
     val saved = remember { mutableStateListOf<String>() }
     val all = MareaDiaryStore.entries
@@ -192,7 +193,7 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
                             onLike = { if (liked.contains(entry.id)) liked.remove(entry.id) else liked.add(entry.id) },
                             onSave = { if (saved.contains(entry.id)) saved.remove(entry.id) else saved.add(entry.id) },
                             onEdit = { editing = entry; selectedEntry = entry; page = "edit" },
-                            onMediaOpen = { selectedMedia = it; page = "media" }
+                            onMediaOpen = { mediaReturnPage = page; selectedMedia = it; page = "media" }
                         )
                     }
                 }
@@ -233,7 +234,7 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
                 MareaDiaryStore.remove(context, target.id); editing = null; selectedEntry = null; page = "list"
             } })
     } else if (page == "media" && selectedMedia != null) {
-        DiaryImageViewer(selectedMedia!!, onBack = { page = if (editing != null && selectedEntry?.id == editing?.id) "edit" else if (selectedEntry != null) "read" else "list" })
+        DiaryImageViewer(selectedMedia!!, onBack = { page = mediaReturnPage })
     }
 }
 
