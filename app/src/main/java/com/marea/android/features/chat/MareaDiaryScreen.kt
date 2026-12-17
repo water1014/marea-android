@@ -114,6 +114,7 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
     var editing by remember { mutableStateOf<MareaDiaryEntry?>(null) }
     var page by remember { mutableStateOf("list") }
     var selectedEntry by remember { mutableStateOf<MareaDiaryEntry?>(null) }
+    var selectedMedia by remember { mutableStateOf<MareaDiaryMedia?>(null) }
     val liked = remember { mutableStateListOf<String>() }
     val saved = remember { mutableStateListOf<String>() }
     val all = MareaDiaryStore.entries
@@ -190,7 +191,8 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
                             onOpen = { selectedEntry = entry; page = "read" },
                             onLike = { if (liked.contains(entry.id)) liked.remove(entry.id) else liked.add(entry.id) },
                             onSave = { if (saved.contains(entry.id)) saved.remove(entry.id) else saved.add(entry.id) },
-                            onEdit = { editing = entry; selectedEntry = entry; page = "edit" }
+                            onEdit = { editing = entry; selectedEntry = entry; page = "edit" },
+                            onMediaOpen = { selectedMedia = it; page = "media" }
                         )
                     }
                 }
@@ -215,7 +217,8 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
     if (page == "read" && selectedEntry != null) {
         DiaryReadScreen(selectedEntry!!, onBack = { page = "list" },
             onEdit = { editing = selectedEntry; page = "edit" },
-            onDelete = { MareaDiaryStore.remove(context, selectedEntry!!.id); selectedEntry = null; page = "list" })
+            onDelete = { MareaDiaryStore.remove(context, selectedEntry!!.id); selectedEntry = null; page = "list" },
+            onMediaOpen = { selectedMedia = it; page = "media" })
     } else if (page == "edit") {
         DiaryEditorScreen(editing, onBack = { page = if (editing == null) "list" else "read" },
             onSave = { title, body, selectedTag, media ->
@@ -225,9 +228,12 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
                 MareaDiaryStore.save(context, savedEntry)
                 selectedEntry = savedEntry; editing = savedEntry; page = "read"
             },
+            onMediaOpen = { selectedMedia = it; page = "media" },
             onDelete = editing?.let { target -> {
                 MareaDiaryStore.remove(context, target.id); editing = null; selectedEntry = null; page = "list"
             } })
+    } else if (page == "media" && selectedMedia != null) {
+        DiaryImageViewer(selectedMedia!!, onBack = { page = if (editing != null && selectedEntry?.id == editing?.id) "edit" else if (selectedEntry != null) "read" else "list" })
     }
 }
 
@@ -240,7 +246,8 @@ private fun DiaryFeedCard(
     onOpen: () -> Unit,
     onLike: () -> Unit,
     onSave: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onMediaOpen: (MareaDiaryMedia) -> Unit
 ) {
     val date = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(entry.at))
     Column(Modifier.fillMaxWidth().background(Color.White).padding(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 0.dp)) {
@@ -267,7 +274,7 @@ private fun DiaryFeedCard(
                 lineHeight = 27.sp)
         }
         if (entry.media.isNotEmpty()) {
-            DiaryMediaGrid(entry.media, compact = true)
+            DiaryMediaGrid(entry.media, compact = true, onImageOpen = onMediaOpen)
             Spacer(Modifier.height(10.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -293,7 +300,7 @@ private fun DiaryFeedCard(
 }
 
 @Composable
-private fun DiaryReadScreen(entry: MareaDiaryEntry, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun DiaryReadScreen(entry: MareaDiaryEntry, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onMediaOpen: (MareaDiaryMedia) -> Unit) {
     val date = SimpleDateFormat("yyyy年 MM月 dd日 · EEEE", Locale.CHINESE).format(Date(entry.at))
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
         Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -314,7 +321,7 @@ private fun DiaryReadScreen(entry: MareaDiaryEntry, onBack: () -> Unit, onEdit: 
                 Text(entry.body, color = DiaryInk, fontSize = 15.sp, lineHeight = 29.sp)
                 if (entry.media.isNotEmpty()) {
                     Spacer(Modifier.height(28.dp))
-                    DiaryMediaGrid(entry.media)
+                    DiaryMediaGrid(entry.media, onImageOpen = onMediaOpen)
                 }
             }
         }
@@ -323,7 +330,8 @@ private fun DiaryReadScreen(entry: MareaDiaryEntry, onBack: () -> Unit, onEdit: 
 
 @Composable
 private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
-    onSave: (String, String, String, List<MareaDiaryMedia>) -> Unit, onDelete: (() -> Unit)?) {
+    onSave: (String, String, String, List<MareaDiaryMedia>) -> Unit, onDelete: (() -> Unit)?,
+    onMediaOpen: (MareaDiaryMedia) -> Unit) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title ?: "") }
     var body by remember(initial?.id) { mutableStateOf(initial?.body ?: "") }
     var tag by remember(initial?.id) { mutableStateOf(initial?.tag ?: "日常") }
@@ -381,7 +389,7 @@ private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
                 }
                 if (media.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    DiaryMediaGrid(media, compact = true, onRemove = { item -> media.remove(item) })
+                    DiaryMediaGrid(media, compact = true, onRemove = { item -> media.remove(item) }, onImageOpen = onMediaOpen)
                     Spacer(Modifier.height(8.dp))
                     Text("已选择 ${media.size}/9", color = DiaryMuted, fontSize = 11.sp)
                 }
@@ -438,7 +446,8 @@ private fun DiaryImageViewer(media: MareaDiaryMedia, onBack: () -> Unit) {
 private fun DiaryMediaGrid(
     media: List<MareaDiaryMedia>,
     compact: Boolean = false,
-    onRemove: ((MareaDiaryMedia) -> Unit)? = null
+    onRemove: ((MareaDiaryMedia) -> Unit)? = null,
+    onImageOpen: ((MareaDiaryMedia) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val columns = when {
