@@ -25,7 +25,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.marea.android.design.MareaDialogFrame
 import com.marea.android.design.glass.mareaGlass
 import org.json.JSONArray
 import org.json.JSONObject
@@ -87,7 +86,8 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
     var query by remember { mutableStateOf("") }
     var tag by remember { mutableStateOf("全部") }
     var editing by remember { mutableStateOf<MareaDiaryEntry?>(null) }
-    var showEditor by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf("list") }
+    var selectedEntry by remember { mutableStateOf<MareaDiaryEntry?>(null) }
     val all = MareaDiaryStore.entries
     val shown = all.filter { e -> (tag == "全部" || e.tag == tag) &&
         (query.isBlank() || e.title.contains(query.trim(), true) || e.body.contains(query.trim(), true)) }
@@ -101,7 +101,7 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
             Spacer(Modifier.weight(1f))
             Text("DIARY", color = DiaryMuted, fontFamily = FontFamily.Serif, fontSize = 13.sp, letterSpacing = 2.sp)
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { editing = null; showEditor = true }, contentPadding = PaddingValues(4.dp)) {
+            TextButton(onClick = { editing = null; page = "edit" }, contentPadding = PaddingValues(4.dp)) {
                 Text("＋", color = DiaryInk, fontSize = 22.sp)
             }
         }
@@ -159,19 +159,30 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
                     Spacer(Modifier.height(7.dp))
                     Text(if (all.isEmpty()) "把想记住的事，轻轻写下来。" else "试试其他关键词或分类", color = DiaryMuted, fontSize = 12.sp)
                     if (all.isEmpty()) { Spacer(Modifier.height(16.dp)); Text("开始记录  ↗", color = DiaryInk, fontSize = 13.sp,
-                        modifier = Modifier.clickable { editing = null; showEditor = true }) }
+                        modifier = Modifier.clickable { editing = null; page = "edit" }) }
                 }
             } else items(shown, key = { it.id }) { entry ->
-                DiaryPage(entry) { editing = entry; showEditor = true }
+                DiaryPage(entry) { selectedEntry = entry; page = "read" }
             }
         }
     }
-    if (showEditor) DiaryEditorDialog(editing, { showEditor = false }, { title, body, selectedTag ->
-        val base = editing
-        MareaDiaryStore.save(context, MareaDiaryEntry(base?.id ?: UUID.randomUUID().toString(),
-            title, body, selectedTag, System.currentTimeMillis()))
-        showEditor = false
-    }, editing?.let { target -> { MareaDiaryStore.remove(context, target.id); showEditor = false } })
+    if (page == "read" && selectedEntry != null) {
+        DiaryReadScreen(selectedEntry!!, onBack = { page = "list" },
+            onEdit = { editing = selectedEntry; page = "edit" },
+            onDelete = { MareaDiaryStore.remove(context, selectedEntry!!.id); selectedEntry = null; page = "list" })
+    } else if (page == "edit") {
+        DiaryEditorScreen(editing, onBack = { page = if (editing == null) "list" else "read" },
+            onSave = { title, body, selectedTag ->
+                val base = editing
+                val saved = MareaDiaryEntry(base?.id ?: UUID.randomUUID().toString(),
+                    title, body, selectedTag, base?.at ?: System.currentTimeMillis())
+                MareaDiaryStore.save(context, saved)
+                selectedEntry = saved; editing = saved; page = "read"
+            },
+            onDelete = editing?.let { target -> {
+                MareaDiaryStore.remove(context, target.id); editing = null; selectedEntry = null; page = "list"
+            } })
+    }
 }
 
 @Composable
@@ -200,33 +211,71 @@ private fun DiaryPage(entry: MareaDiaryEntry, onClick: () -> Unit) {
     }
 }
 
+
 @Composable
-private fun DiaryEditorDialog(initial: MareaDiaryEntry?, onDismiss: () -> Unit,
+private fun DiaryReadScreen(entry: MareaDiaryEntry, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val date = SimpleDateFormat("yyyy年 MM月 dd日 · EEEE", Locale.CHINESE).format(Date(entry.at))
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+        Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("‹  日记", color = DiaryInk, fontSize = 15.sp) }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onEdit) { Text("编辑", color = DiaryInk, fontSize = 13.sp) }
+            TextButton(onClick = onDelete) { Text("删除", color = Color(0xFF9A5A55), fontSize = 13.sp) }
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 24.dp, bottom = 48.dp)) {
+            item {
+                Text(date, color = DiaryMuted, fontSize = 11.sp, letterSpacing = 1.sp)
+                Spacer(Modifier.height(18.dp))
+                Text(entry.title.ifBlank { "无标题" }, color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 29.sp, lineHeight = 38.sp)
+                Spacer(Modifier.height(14.dp))
+                Text(entry.tag, color = DiaryMuted, fontSize = 11.sp, letterSpacing = 1.sp)
+                Spacer(Modifier.height(26.dp)); Box(Modifier.fillMaxWidth().height(1.dp).background(DiaryLine))
+                Spacer(Modifier.height(24.dp))
+                Text(entry.body, color = DiaryInk, fontSize = 15.sp, lineHeight = 29.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
     onSave: (String, String, String) -> Unit, onDelete: (() -> Unit)?) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title ?: "") }
     var body by remember(initial?.id) { mutableStateOf(initial?.body ?: "") }
     var tag by remember(initial?.id) { mutableStateOf(initial?.tag ?: "日常") }
-    MareaDialogFrame(if (initial == null) "写下一页" else "继续编辑", onDismiss, actions = {
-        if (onDelete != null) TextButton(onClick = onDelete) { Text("删除", color = Color(0xFF9A5A55), fontSize = 13.sp) }
-        TextButton(onClick = onDismiss) { Text("取消", color = DiaryMuted, fontSize = 13.sp) }
-        TextButton(onClick = { if (title.isNotBlank() || body.isNotBlank()) onSave(title.trim(), body.trim(), tag) }) {
-            Text("收好", color = DiaryInk, fontSize = 13.sp)
+    val today = remember { SimpleDateFormat("yyyy年 MM月 dd日", Locale.CHINESE).format(Date()) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+        Row(Modifier.fillMaxWidth().height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("‹  返回", color = DiaryInk, fontSize = 15.sp) }
+            Spacer(Modifier.weight(1f))
+            if (onDelete != null) TextButton(onClick = onDelete) { Text("删除", color = Color(0xFF9A5A55), fontSize = 13.sp) }
+            TextButton(onClick = { if (title.isNotBlank() || body.isNotBlank()) onSave(title.trim(), body.trim(), tag) }) {
+                Text("完成", color = DiaryInk, fontSize = 14.sp)
+            }
         }
-    }) {
-        Column {
-            Text("TITLE", color = DiaryMuted, fontSize = 9.sp, letterSpacing = 2.sp); Spacer(Modifier.height(7.dp))
-            BasicTextField(title, { title = it }, Modifier.fillMaxWidth().padding(vertical = 7.dp),
-                textStyle = TextStyle(color = DiaryInk, fontSize = 17.sp, fontFamily = FontFamily.Serif),
-                decorationBox = { inner -> Box { if (title.isEmpty()) Text("给这段记忆一个名字", color = DiaryMuted, fontSize = 16.sp, fontFamily = FontFamily.Serif); inner() } })
-            Box(Modifier.fillMaxWidth().height(1.dp).background(DiaryLine)); Spacer(Modifier.height(18.dp))
-            Text("CONTENT", color = DiaryMuted, fontSize = 9.sp, letterSpacing = 2.sp); Spacer(Modifier.height(8.dp))
-            BasicTextField(body, { body = it }, Modifier.fillMaxWidth().heightIn(min = 132.dp),
-                textStyle = TextStyle(color = DiaryInk, fontSize = 14.sp, lineHeight = 23.sp),
-                decorationBox = { inner -> Box { if (body.isEmpty()) Text("写下此刻的心情、遇见的人，或一个不想忘记的瞬间……", color = DiaryMuted, fontSize = 13.sp, lineHeight = 21.sp); inner() } })
-            Spacer(Modifier.height(18.dp)); Box(Modifier.fillMaxWidth().height(1.dp).background(DiaryLine)); Spacer(Modifier.height(13.dp))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                MareaDiaryStore.tags.forEach { name -> Text(name, color = if (tag == name) DiaryInk else DiaryMuted, fontSize = 12.sp,
-                    modifier = Modifier.clickable { tag = name }.padding(vertical = 5.dp)) }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 20.dp, bottom = 42.dp)) {
+            item {
+                Text(if (initial == null) "NEW JOURNAL" else "EDIT JOURNAL", color = DiaryMuted, fontSize = 10.sp, letterSpacing = 2.4.sp)
+                Spacer(Modifier.height(12.dp)); Text(today, color = DiaryMuted, fontSize = 12.sp)
+                Spacer(Modifier.height(28.dp))
+                BasicTextField(title, { title = it }, Modifier.fillMaxWidth(),
+                    textStyle = TextStyle(color = DiaryInk, fontSize = 25.sp, fontFamily = FontFamily.Serif, lineHeight = 34.sp),
+                    decorationBox = { inner -> Box { if (title.isEmpty()) Text("写下这一页的标题", color = DiaryMuted, fontSize = 25.sp, fontFamily = FontFamily.Serif); inner() } })
+                Spacer(Modifier.height(18.dp)); Box(Modifier.fillMaxWidth().height(1.dp).background(DiaryLine))
+                Spacer(Modifier.height(22.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    MareaDiaryStore.tags.forEach { name ->
+                        Column(Modifier.clickable { tag = name }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(name, color = if (tag == name) DiaryInk else DiaryMuted, fontSize = 12.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Box(Modifier.width(if (tag == name) 18.dp else 0.dp).height(1.5.dp).background(DiaryInk, CircleShape))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(26.dp))
+                BasicTextField(body, { body = it }, Modifier.fillMaxWidth().heightIn(min = 300.dp),
+                    textStyle = TextStyle(color = DiaryInk, fontSize = 15.sp, lineHeight = 29.sp),
+                    decorationBox = { inner -> Box { if (body.isEmpty()) Text("把今天的心情、遇见的人，或不想忘记的瞬间写在这里……", color = DiaryMuted, fontSize = 14.sp, lineHeight = 27.sp); inner() } })
             }
         }
     }
