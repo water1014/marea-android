@@ -34,6 +34,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -402,6 +405,7 @@ private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
 @Composable
 private fun DiaryImageViewer(media: MareaDiaryMedia, onBack: () -> Unit) {
     val context = LocalContext.current
+    BackHandler(onBack = onBack)
     var scale by remember(media.uri) { mutableFloatStateOf(1f) }
     var offsetX by remember(media.uri) { mutableFloatStateOf(0f) }
     var offsetY by remember(media.uri) { mutableFloatStateOf(0f) }
@@ -413,8 +417,13 @@ private fun DiaryImageViewer(media: MareaDiaryMedia, onBack: () -> Unit) {
     val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, media.uri) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                context.contentResolver.openInputStream(Uri.parse(media.uri))?.use {
-                    BitmapFactory.decodeStream(it)?.asImageBitmap()
+                val uri = Uri.parse(media.uri)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                val sample = maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / 2400)
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()
                 }
             }.getOrNull()
         }
@@ -432,7 +441,15 @@ private fun DiaryImageViewer(media: MareaDiaryMedia, onBack: () -> Unit) {
                 Image(bitmap = bitmap!!, contentDescription = null,
                     modifier = Modifier.fillMaxWidth().graphicsLayer {
                         scaleX = scale; scaleY = scale; translationX = offsetX; translationY = offsetY
-                    }.transformable(gestureState), contentScale = ContentScale.Fit)
+                    }.transformable(gestureState).pointerInput(media.uri) {
+                        detectTapGestures(onDoubleTap = {
+                            if (scale > 1f) {
+                                scale = 1f; offsetX = 0f; offsetY = 0f
+                            } else {
+                                scale = 2.5f
+                            }
+                        })
+                    }, contentScale = ContentScale.Fit)
             } else {
                 Text("无法读取这张照片", color = Color(0xFFAAAAAA), fontSize = 13.sp)
             }
