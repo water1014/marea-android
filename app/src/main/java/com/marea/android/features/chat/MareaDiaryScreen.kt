@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.produceState
@@ -325,8 +326,8 @@ private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
     var tag by remember(initial?.id) { mutableStateOf(initial?.tag ?: "日常") }
     val context = LocalContext.current
     val media = remember(initial?.id) { mutableStateListOf<MareaDiaryMedia>().apply { addAll(initial?.media ?: emptyList()) } }
-    val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        uris.forEach { uri ->
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(9)) { uris ->
+        uris.take((9 - media.size).coerceAtLeast(0)).forEach { uri ->
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             val name = runCatching { context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } }.getOrNull() ?: "照片与视频"
             val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
@@ -371,18 +372,15 @@ private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
                     Text("添加到这篇日记", color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 17.sp)
                     Spacer(Modifier.weight(1f))
                     Text("选择照片 / 视频  ＋", color = DiaryMuted, fontSize = 12.sp,
-                        modifier = Modifier.clickable { attachmentPicker.launch(arrayOf("image/*", "video/*")) }.padding(vertical = 8.dp))
+                        modifier = Modifier.clickable {
+                            mediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                        }.padding(vertical = 8.dp))
                 }
                 if (media.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    DiaryMediaGrid(media, compact = true)
-                    media.toList().forEach { file ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(file.name, color = DiaryInk, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                            Text("移除", color = DiaryMuted, fontSize = 12.sp,
-                                modifier = Modifier.clickable { media.remove(file) }.padding(8.dp))
-                        }
-                    }
+                    DiaryMediaGrid(media, compact = true, onRemove = { item -> media.remove(item) })
+                    Spacer(Modifier.height(8.dp))
+                    Text("已选择 ${media.size}/9", color = DiaryMuted, fontSize = 11.sp)
                 }
 
             }
@@ -392,7 +390,11 @@ private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
 
 
 @Composable
-private fun DiaryMediaGrid(media: List<MareaDiaryMedia>, compact: Boolean = false) {
+private fun DiaryMediaGrid(
+    media: List<MareaDiaryMedia>,
+    compact: Boolean = false,
+    onRemove: ((MareaDiaryMedia) -> Unit)? = null
+) {
     val context = LocalContext.current
     val columns = when {
         media.size == 1 -> 1
@@ -457,6 +459,16 @@ private fun DiaryMediaGrid(media: List<MareaDiaryMedia>, compact: Boolean = fals
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("▶", color = Color.White, fontSize = 13.sp)
+                            }
+                        }
+                        if (onRemove != null) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).padding(5.dp).size(23.dp)
+                                    .background(Color(0x99000000), CircleShape)
+                                    .clickable { onRemove(file) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("×", color = Color.White, fontSize = 17.sp)
                             }
                         }
                     }
