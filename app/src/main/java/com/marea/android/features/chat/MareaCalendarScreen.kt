@@ -207,7 +207,7 @@ fun MareaCalendarScreen(onBack: () -> Unit = {}) {
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("$monthLabel $selectedDay日", color = CalendarInk, fontFamily = FontFamily.Serif, fontSize = 17.sp)
+                    Text("$monthLabel ${selectedDay}日", color = CalendarInk, fontFamily = FontFamily.Serif, fontSize = 17.sp)
                     Text("${dayEvents.size} 项安排", color = CalendarMuted, fontSize = 11.sp)
                 }
                 TextButton(onClick = { editing = null; showEditor = true }) { Text("添加事项", color = CalendarInk, fontSize = 12.sp) }
