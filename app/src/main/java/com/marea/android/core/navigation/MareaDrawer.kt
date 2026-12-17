@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.tokens.MareaColors
+import com.marea.android.design.glass.mareaGlass
 import com.marea.android.design.tokens.MareaDimensions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,10 +48,14 @@ fun MareaDrawer(
 ) {
     ModalDrawerSheet(
         modifier = Modifier.fillMaxHeight().fillMaxWidth(MareaDimensions.DrawerWidthFraction),
-        drawerContainerColor = MareaColors.Sidebar
+        drawerContainerColor = Color.Transparent
     ) {
         Column(
             Modifier.fillMaxSize()
+                .mareaGlass(
+                    shape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp),
+                    tint = 0.92f
+                )
                 .padding(start = MareaDimensions.DrawerHorizontalPadding, end = MareaDimensions.DrawerHorizontalPadding, top = 14.dp, bottom = 12.dp)
         ) {
             Column(
