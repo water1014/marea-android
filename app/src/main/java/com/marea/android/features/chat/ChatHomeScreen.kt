@@ -168,7 +168,9 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         val basePrompt = MareaApi.systemPrompt(context)
         val memoryDigest = MareaMemoryStore.digest()
         val systemPrompt = if (memoryDigest.isBlank()) basePrompt else basePrompt + "\n\n" + memoryDigest
-        val history = messages.filter { !it.isError }.takeLast(cfg.contextLimit.coerceIn(2, 200)).map { it.fromUser to it.text.ifBlank { if (it.imageUri != null) "[图片]" else it.text } }
+        val history = messages.filter { !it.isError }
+            .takeLast(cfg.contextLimit.coerceIn(2, 200))
+            .map { MareaApiMessage(it.fromUser, it.text, it.imageUri) }
         val placeholderId = UUID.randomUUID().toString()
         messages.add(ChatMessage(placeholderId, "", false))
         isSending = true
@@ -176,7 +178,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         scope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    MareaApi.stream(cfg, systemPrompt, history) { content, reasoning ->
+                    MareaApi.stream(cfg, systemPrompt, history, context) { content, reasoning ->
                         handler.post {
                             val i = messages.indexOfFirst { it.id == placeholderId }
                             if (i >= 0) {
@@ -538,13 +540,14 @@ private fun readChatMessages(raw: String): List<ChatMessage> = runCatching {
         for (index in 0 until array.length()) {
             val item = array.getJSONObject(index)
             val text = item.optString("text")
-            if (text.isNotBlank()) add(ChatMessage(
+            val imageUri = item.optString("imageUri").takeIf { it.isNotBlank() }
+            if (text.isNotBlank() || imageUri != null) add(ChatMessage(
                 item.optString("id").ifBlank { UUID.randomUUID().toString() }, text,
                 item.optBoolean("fromUser"), item.optLong("at", 0L),
                 item.optBoolean("isError", false),
                 item.optString("reasoning").takeIf { it.isNotBlank() },
                 item.optString("usage").takeIf { it.isNotBlank() },
-                item.optString("imageUri").takeIf { it.isNotBlank() }
+                imageUri
             ))
         }
     }
