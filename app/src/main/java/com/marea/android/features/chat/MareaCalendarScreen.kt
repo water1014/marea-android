@@ -18,8 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.marea.android.design.MareaDialogFrame
 import com.marea.android.design.glass.mareaGlass
 import org.json.JSONArray
 import org.json.JSONObject
@@ -262,58 +261,45 @@ fun MareaCalendarScreen(onBack: () -> Unit = {}) {
 
 @Composable
 private fun CalendarEventDialog(
-    initial: MareaCalendarEvent?,
-    initialDay: String,
-    onDismiss: () -> Unit,
-    onSave: (String, String, String, String) -> Unit,
-    onDelete: (() -> Unit)?
+    initial: MareaCalendarEvent?, initialDay: String, onDismiss: () -> Unit,
+    onSave: (String, String, String, String) -> Unit, onDelete: (() -> Unit)?
 ) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title ?: "") }
     var note by remember(initial?.id) { mutableStateOf(initial?.note ?: "") }
     var type by remember(initial?.id) { mutableStateOf(initial?.type ?: "日程") }
     var day by remember(initial?.id) { mutableStateOf(initial?.dayKey ?: initialDay) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "新增事项" else "编辑事项", color = CalendarInk, fontFamily = FontFamily.Serif) },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
-                OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("事项名称") }, shape = RoundedCornerShape(12.dp))
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(day, { day = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("日期 YYYY-MM-DD") }, shape = RoundedCornerShape(12.dp))
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().height(92.dp),
-                    placeholder = { Text("备注") }, shape = RoundedCornerShape(12.dp))
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MareaCalendarStore.types.forEach { value ->
-                        val active = type == value
-                        Box(Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(10.dp))
-                            .background(if (active) CalendarInk else Color(0xFFF2F2F2))
-                            .clickable { type = value }, contentAlignment = Alignment.Center) {
-                            Text(value, color = if (active) Color.White else CalendarInk, fontSize = 11.sp)
-                        }
+    MareaDialogFrame(if (initial == null) "记下安排" else "编辑安排", onDismiss, actions = {
+        if (onDelete != null) TextButton(onClick = onDelete) { Text("删除", color = Color(0xFF9A5A55)) }
+        TextButton(onClick = onDismiss) { Text("取消", color = CalendarMuted) }
+        TextButton(onClick = {
+            val validDate = runCatching {
+                SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse(day)?.let {
+                    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(it)
+                }
+            }.getOrNull()
+            if (title.isNotBlank() && validDate != null) onSave(title.trim(), note.trim(), type, validDate)
+        }) { Text("收好", color = CalendarInk) }
+    }) {
+        Column(Modifier.fillMaxWidth()) {
+            androidx.compose.material3.OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true,
+                placeholder = { Text("事项名称") }, shape = RoundedCornerShape(12.dp))
+            Spacer(Modifier.height(9.dp))
+            androidx.compose.material3.OutlinedTextField(day, { day = it }, Modifier.fillMaxWidth(), singleLine = true,
+                placeholder = { Text("日期 YYYY-MM-DD") }, shape = RoundedCornerShape(12.dp))
+            Spacer(Modifier.height(9.dp))
+            androidx.compose.material3.OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().height(92.dp),
+                placeholder = { Text("备注") }, shape = RoundedCornerShape(12.dp))
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MareaCalendarStore.types.forEach { value ->
+                    val active = type == value
+                    Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp))
+                        .background(if (active) CalendarInk else Color(0xFFF2F2F2))
+                        .clickable { type = value }, contentAlignment = Alignment.Center) {
+                        Text(value, color = if (active) Color.White else CalendarInk, fontSize = 11.sp)
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val validDate = runCatching {
-                    SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse(day)?.let {
-                        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(it)
-                    }
-                }.getOrNull()
-                if (title.isNotBlank() && validDate != null) onSave(title.trim(), note.trim(), type, validDate)
-            }) { Text("保存", color = CalendarInk) }
-        },
-        dismissButton = {
-            Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("删除", color = Color(0xFFB3392B)) }
-                TextButton(onClick = onDismiss) { Text("取消", color = CalendarMuted) }
-            }
-        },
-        containerColor = Color.White
-    )
+        }
+    }
 }
