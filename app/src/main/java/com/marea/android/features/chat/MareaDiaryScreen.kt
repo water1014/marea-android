@@ -95,7 +95,7 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
     val month = remember { SimpleDateFormat("MMMM", Locale.ENGLISH).format(today).uppercase(Locale.ENGLISH) }
     val day = remember { SimpleDateFormat("dd", Locale.getDefault()).format(today) }
 
-    Column(Modifier.fillMaxSize()) {
+    if (page == "list") Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("‹  返回", color = DiaryInk, fontSize = 15.sp) }
             Spacer(Modifier.weight(1f))
