@@ -394,34 +394,74 @@ private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
 @Composable
 private fun DiaryMediaGrid(media: List<MareaDiaryMedia>, compact: Boolean = false) {
     val context = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        media.chunked(if (compact) 3 else 2).forEach { rowFiles ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val columns = when {
+        media.size == 1 -> 1
+        media.size == 2 -> 2
+        else -> 3
+    }
+    val rows = media.chunked(columns)
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        rows.forEach { rowFiles ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 rowFiles.forEach { file ->
                     val image = file.mimeType.startsWith("image/")
                     val video = file.mimeType.startsWith("video/")
-                    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file.uri) {
-                        if (image) value = withContext(Dispatchers.IO) {
-                            runCatching { context.contentResolver.openInputStream(Uri.parse(file.uri))?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
+                    val thumbnail by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file.uri, file.mimeType) {
+                        value = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val uri = Uri.parse(file.uri)
+                                if (image) {
+                                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                                    }
+                                } else if (video) {
+                                    val retriever = android.media.MediaMetadataRetriever()
+                                    try {
+                                        retriever.setDataSource(context, uri)
+                                        retriever.getFrameAtTime(1_000_000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.asImageBitmap()
+                                    } finally {
+                                        retriever.release()
+                                    }
+                                } else null
+                            }.getOrNull()
                         }
                     }
-                    Box(Modifier.weight(1f).height(if (compact) 104.dp else 150.dp)
-                        .clip(RoundedCornerShape(6.dp)).background(Color(0xFFF0F0EF))
-                        .clickable {
-                            runCatching {
-                                val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(file.uri), file.mimeType)
-                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                context.startActivity(intent)
+                    val ratio = when {
+                        media.size == 1 -> if (compact) 1.38f else 1.18f
+                        else -> 1f
+                    }
+                    Box(
+                        Modifier.weight(1f)
+                            .aspectRatio(ratio)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(Color(0xFFE9E9E8))
+                            .clickable {
+                                runCatching {
+                                    val intent = Intent(Intent.ACTION_VIEW)
+                                        .setDataAndType(Uri.parse(file.uri), file.mimeType)
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    context.startActivity(intent)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (thumbnail != null) {
+                            Image(thumbnail!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        } else {
+                            Text(if (video) "▶" else "▧", color = DiaryMuted, fontSize = 25.sp)
+                        }
+                        if (video) {
+                            Box(
+                                Modifier.align(Alignment.Center).size(34.dp)
+                                    .background(Color(0x66000000), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("▶", color = Color.White, fontSize = 13.sp)
                             }
-                        }, contentAlignment = Alignment.Center) {
-                        if (bitmap != null) Image(bitmap!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (video) "▶ 视频" else if (image) "▧ 图片" else "▤ 媒体", color = DiaryMuted, fontSize = 25.sp)
-                            Text(file.name, color = DiaryMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
-                repeat((if (compact) 3 else 2) - rowFiles.size) { Spacer(Modifier.weight(1f)) }
+                repeat(columns - rowFiles.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
