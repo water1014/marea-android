@@ -1,4 +1,6 @@
 package com.marea.android.features.chat
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.vibrancy
@@ -135,6 +137,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     }
     var draft by remember { mutableStateOf("") }
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
+    var viewerImage by remember { mutableStateOf<String?>(null) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var isSending by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -305,6 +308,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                             isUser = message.fromUser,
                             containerWidth = maxWidth,
                             glassBackdrop = bubbleBackdrop,
+                            onImageClick = { viewerImage = it },
                             onLongClick = { selectedMessage = message }
                         )
                     }
@@ -465,6 +469,10 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         }
         }
     }
+    viewerImage?.let { uri ->
+        ChatImageViewer(uri) { viewerImage = null }
+    }
+
     selectedMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { selectedMessage = null },
@@ -551,6 +559,7 @@ private fun MareaMessageBlock(
     isUser: Boolean,
     containerWidth: androidx.compose.ui.unit.Dp,
     glassBackdrop: com.kyant.backdrop.Backdrop? = null,
+    onImageClick: (String) -> Unit = {},
     onLongClick: () -> Unit
 ) {
     val st = MareaChatStyleStore.style
@@ -581,13 +590,12 @@ private fun MareaMessageBlock(
         MareaReasoning(message)
         if (plain) {
             Column(
-                Modifier.widthIn(max = containerWidth * 0.86f).combinedClickable(
-                    onClick = {},
-                    onLongClick = onLongClick
-                )
+                Modifier.widthIn(max = containerWidth * 0.86f).pointerInput(message.id) {
+                    detectTapGestures(onLongPress = { onLongClick() })
+                }
             ) {
                 if (!message.imageUri.isNullOrBlank()) {
-                    MareaChatImage(message.imageUri)
+                    MareaChatImage(message.imageUri, onImageClick)
                 }
                 if (message.text.isNotBlank()) {
                     SelectionContainer {
@@ -609,7 +617,7 @@ private fun MareaMessageBlock(
                 val bubbleContent: @Composable () -> Unit = {
                     Column {
                         if (partIndex == 0 && !message.imageUri.isNullOrBlank()) {
-                            MareaChatImage(message.imageUri)
+                            MareaChatImage(message.imageUri, onImageClick)
                         }
                         if (part.isNotBlank()) {
                             SelectionContainer {
@@ -625,10 +633,9 @@ private fun MareaMessageBlock(
                         }
                     }
                 }
-                val bubbleModifier = Modifier.widthIn(max = containerWidth * bubble.maxWidth).combinedClickable(
-                    onClick = {},
-                    onLongClick = onLongClick
-                )
+                val bubbleModifier = Modifier.widthIn(max = containerWidth * bubble.maxWidth).pointerInput(message.id) {
+                    detectTapGestures(onLongPress = { onLongClick() })
+                }
                 when (MareaChatOptions.bubbleMaterial) {
                     1, 2 -> if (glassBackdrop != null) {
                         Box(
@@ -849,21 +856,34 @@ private fun ChatWallpaper(uriString: String?) {
 /** 像 QQ/微信那样把长回复拆成几句几个气泡；短句、代码块、含标签的原文不拆。 */
 private fun splitReplyText(text: String): List<String> {
     val trimmed = text.trim()
-    if (trimmed.length < 60) return listOf(trimmed)
+    if (trimmed.length < 40) return listOf(trimmed)
     if (trimmed.contains("```") || trimmed.contains('<')) return listOf(trimmed)
-    val chunks = mutableListOf<String>()
-    val buffer = StringBuilder()
-    trimmed.forEach { char ->
-        buffer.append(char)
-        if (char == 10.toChar() || char in "。！？!?～…") {
-            val piece = buffer.toString().trim()
-            if (piece.isNotBlank()) chunks.add(piece)
-            buffer.clear()
+    val raw = mutableListOf<String>()
+    fun flush(buffer: StringBuilder) {
+        val piece = buffer.toString().trim()
+        if (piece.isNotEmpty()) raw.add(piece)
+        buffer.clear()
+    }
+    trimmed.split(10.toChar()).forEach { line ->
+        val clean = line.trim()
+        if (clean.isEmpty()) return@forEach
+        val buffer = StringBuilder()
+        clean.forEach { char ->
+            buffer.append(char)
+            if (char in "。！？!?") flush(buffer)
+        }
+        flush(buffer)
+    }
+    val merged = mutableListOf<String>()
+    raw.forEach { piece ->
+        val meaningful = piece.count { it.isLetterOrDigit() }
+        if (merged.isNotEmpty() && (meaningful < 2 || piece.length < 4)) {
+            merged[merged.lastIndex] = merged.last() + piece
+        } else {
+            merged.add(piece)
         }
     }
-    val rest = buffer.toString().trim()
-    if (rest.isNotBlank()) chunks.add(rest)
-    return if (chunks.isEmpty()) listOf(trimmed) else chunks
+    return merged.filter { it.any { c -> c.isLetterOrDigit() } }.ifEmpty { listOf(trimmed) }
 }
 
 private fun dayKeyOf(at: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(at))
@@ -883,7 +903,7 @@ private fun DayDivider(at: Long) {
 }
 
 @Composable
-private fun MareaChatImage(uri: String) {
+private fun MareaChatImage(uri: String, onClick: (String) -> Unit = {}) {
     val context = LocalContext.current
     val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uri) {
         value = withContext(Dispatchers.IO) {
@@ -897,7 +917,7 @@ private fun MareaChatImage(uri: String) {
         Image(
             bitmap = bmp.asImageBitmap(),
             contentDescription = "图片",
-            modifier = Modifier.padding(4.dp).widthIn(max = 200.dp).heightIn(max = 240.dp).clip(RoundedCornerShape(16.dp)),
+            modifier = Modifier.padding(4.dp).widthIn(max = 200.dp).heightIn(max = 240.dp).clip(RoundedCornerShape(16.dp)).clickable { onClick(uri) },
             contentScale = ContentScale.Fit
         )
     } else {
@@ -939,5 +959,33 @@ private fun GlassPill(
         )
     ) {
         content()
+    }
+}
+
+@Composable
+private fun ChatImageViewer(uri: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
+        }
+    }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black).clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center
+        ) {
+            bitmap?.let {
+                Image(
+                    bitmap = it.asImageBitmap(),
+                    contentDescription = "图片",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
+        }
     }
 }
