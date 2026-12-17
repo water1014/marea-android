@@ -19,8 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.marea.android.design.MareaDialogFrame
 import com.marea.android.design.glass.mareaGlass
 import org.json.JSONArray
 import org.json.JSONObject
@@ -223,48 +222,37 @@ fun MareaLibraryScreen(onBack: () -> Unit = {}) {
 
 @Composable
 private fun LibraryEditorDialog(
-    initial: MareaLibraryEntry?,
-    onDismiss: () -> Unit,
-    onSave: (String, String, String) -> Unit,
-    onDelete: (() -> Unit)?
+    initial: MareaLibraryEntry?, onDismiss: () -> Unit,
+    onSave: (String, String, String) -> Unit, onDelete: (() -> Unit)?
 ) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title ?: "") }
     var content by remember(initial?.id) { mutableStateOf(initial?.content ?: "") }
     var category by remember(initial?.id) { mutableStateOf(initial?.category ?: "世界书") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "新增资料" else "编辑资料", color = LibraryInk, fontFamily = FontFamily.Serif) },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
-                OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("标题") }, shape = RoundedCornerShape(12.dp))
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(content, { content = it }, Modifier.fillMaxWidth().heightIn(min = 132.dp),
-                    placeholder = { Text("资料内容") }, shape = RoundedCornerShape(12.dp))
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    MareaLibraryStore.categories.forEach { value ->
-                        val active = category == value
-                        Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(9.dp))
-                            .background(if (active) LibraryInk else Color(0xFFF2F2F2))
-                            .clickable { category = value }, contentAlignment = Alignment.Center) {
-                            Text(value, color = if (active) Color.White else LibraryInk, fontSize = 10.sp)
-                        }
+    MareaDialogFrame(if (initial == null) "收录资料" else "编辑资料", onDismiss, actions = {
+        if (onDelete != null) TextButton(onClick = onDelete) { Text("删除", color = Color(0xFF9A5A55)) }
+        TextButton(onClick = onDismiss) { Text("取消", color = LibraryMuted) }
+        TextButton(onClick = { if (title.isNotBlank() || content.isNotBlank()) onSave(title.trim(), content.trim(), category) }) {
+            Text("收好", color = LibraryInk)
+        }
+    }) {
+        Column(Modifier.fillMaxWidth()) {
+            androidx.compose.material3.OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true,
+                placeholder = { Text("标题") }, shape = RoundedCornerShape(12.dp))
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.material3.OutlinedTextField(content, { content = it }, Modifier.fillMaxWidth().heightIn(min = 132.dp),
+                placeholder = { Text("资料内容") }, shape = RoundedCornerShape(12.dp))
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                MareaLibraryStore.categories.forEach { value ->
+                    val active = category == value
+                    Box(Modifier.clip(RoundedCornerShape(10.dp))
+                        .background(if (active) LibraryInk else Color(0xFFF2F2F2))
+                        .clickable { category = value }.padding(horizontal = 12.dp, vertical = 9.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text(value, color = if (active) Color.White else LibraryInk, fontSize = 11.sp)
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { if (title.isNotBlank() || content.isNotBlank()) onSave(title.trim(), content.trim(), category) }) {
-                Text("保存", color = LibraryInk)
-            }
-        },
-        dismissButton = {
-            Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("删除", color = Color(0xFFB3392B)) }
-                TextButton(onClick = onDismiss) { Text("取消", color = LibraryMuted) }
-            }
-        },
-        containerColor = Color.White
-    )
+        }
+    }
 }
