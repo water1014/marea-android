@@ -84,149 +84,105 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { MareaDiaryStore.load(context) }
     var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
     var tag by remember { mutableStateOf("全部") }
     var editing by remember { mutableStateOf<MareaDiaryEntry?>(null) }
     var page by remember { mutableStateOf("list") }
     var selectedEntry by remember { mutableStateOf<MareaDiaryEntry?>(null) }
+    val liked = remember { mutableStateListOf<String>() }
+    val saved = remember { mutableStateListOf<String>() }
     val all = MareaDiaryStore.entries
     val shown = all.filter { e -> (tag == "全部" || e.tag == tag) &&
         (query.isBlank() || e.title.contains(query.trim(), true) || e.body.contains(query.trim(), true)) }
-    val today = remember { Date() }
-    val month = remember { SimpleDateFormat("MMMM", Locale.ENGLISH).format(today).uppercase(Locale.ENGLISH) }
-    val day = remember { SimpleDateFormat("dd", Locale.getDefault()).format(today) }
 
-    if (page == "list") Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) { Text("‹  返回", color = DiaryInk, fontSize = 15.sp) }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { editing = null; page = "edit" }, contentPadding = PaddingValues(4.dp)) {
-                Text("＋", color = DiaryInk, fontSize = 23.sp)
+    if (page == "list") {
+        Column(Modifier.fillMaxSize().background(Color(0xFFF0F0EF))) {
+            Row(
+                Modifier.fillMaxWidth().height(62.dp).background(Color(0xFFF0F0EF)).padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("‹", color = DiaryMuted, fontSize = 31.sp,
+                    modifier = Modifier.clickable(onClick = onBack).padding(end = 22.dp))
+                Spacer(Modifier.weight(1f))
+                Text("日记", color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 22.sp)
+                Spacer(Modifier.weight(1f))
+                Text(if (searchOpen) "取消" else "⌕", color = DiaryMuted, fontSize = if (searchOpen) 13.sp else 25.sp,
+                    modifier = Modifier.clickable { searchOpen = !searchOpen; if (!searchOpen) query = "" }.padding(start = 16.dp))
+                Text("＋", color = DiaryInk, fontSize = 25.sp,
+                    modifier = Modifier.clickable { editing = null; page = "edit" }.padding(start = 17.dp))
             }
-        }
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 2.dp, bottom = 44.dp),
-            verticalArrangement = Arrangement.spacedBy(25.dp)
-        ) {
-            item {
-                Column(Modifier.fillMaxWidth()) {
-                    Text("PERSONAL JOURNAL", color = DiaryMuted, fontSize = 9.sp, letterSpacing = 2.8.sp)
-                    Spacer(Modifier.height(9.dp))
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text("日记", color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 34.sp, lineHeight = 42.sp)
-                        Spacer(Modifier.weight(1f))
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(month, color = DiaryMuted, fontSize = 10.sp, letterSpacing = 1.8.sp)
-                            Text(day, color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 29.sp, lineHeight = 32.sp)
-                        }
-                    }
-                    Spacer(Modifier.height(13.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(DiaryLine))
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(SimpleDateFormat("yyyy年 M月 d日 · EEEE", Locale.CHINESE).format(today), color = DiaryMuted, fontSize = 11.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("${all.size} 篇记录", color = DiaryMuted, fontSize = 11.sp)
-                    }
-                }
-            }
-            item {
-                Column(Modifier.fillMaxWidth().mareaGlass(RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 19.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("TODAY", color = DiaryMuted, fontSize = 9.sp, letterSpacing = 2.2.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("留给自己的时间", color = DiaryMuted, fontSize = 10.sp)
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text("今天有什么，想留下来？", color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 21.sp, lineHeight = 29.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Text("不必完整，也不必特别。", color = DiaryMuted, fontSize = 12.sp)
-                    Spacer(Modifier.height(18.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("写下今天", color = DiaryInk, fontSize = 13.sp,
-                            modifier = Modifier.clickable { editing = null; page = "edit" }.padding(vertical = 7.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("↗", color = DiaryMuted, fontSize = 14.sp,
-                            modifier = Modifier.clickable { editing = null; page = "edit" })
-                        Spacer(Modifier.weight(1f))
-                        Text("✳", color = DiaryMuted, fontSize = 21.sp)
-                    }
-                }
-            }
-            item {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f)) {
-                        Text("THE COLLECTION", color = DiaryMuted, fontSize = 9.sp, letterSpacing = 2.1.sp)
-                        Spacer(Modifier.height(5.dp))
-                        Text("生活的片段", color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 22.sp)
-                    }
-                    Text("按时间记录", color = DiaryMuted, fontSize = 10.sp)
-                }
-            }
-            item {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = .36f))
-                    .border(1.dp, Color.White.copy(alpha = .72f), RoundedCornerShape(13.dp)).padding(horizontal = 13.dp, vertical = 11.dp),
+            if (searchOpen) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 7.dp)
+                    .background(Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 12.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("⌕", color = DiaryMuted, fontSize = 19.sp)
-                    Spacer(Modifier.width(9.dp))
                     BasicTextField(query, { query = it }, Modifier.weight(1f), singleLine = true,
-                        textStyle = TextStyle(color = DiaryInk, fontSize = 12.sp),
+                        textStyle = TextStyle(color = DiaryInk, fontSize = 14.sp),
                         decorationBox = { inner -> Box {
-                            if (query.isEmpty()) Text("搜索标题或日记内容", color = DiaryMuted, fontSize = 12.sp)
+                            if (query.isEmpty()) Text("搜索日记", color = DiaryMuted, fontSize = 14.sp)
                             inner()
                         } })
-                    if (query.isNotEmpty()) Text("清除", color = DiaryMuted, fontSize = 11.sp,
-                        modifier = Modifier.clickable { query = "" }.padding(start = 8.dp))
+                    if (query.isNotEmpty()) Text("清除", color = DiaryMuted, fontSize = 12.sp,
+                        modifier = Modifier.clickable { query = "" })
                 }
             }
-            item {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(19.dp)) {
+            if (tag != "全部" || !searchOpen) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(17.dp)) {
                     (listOf("全部") + MareaDiaryStore.tags).forEach { name ->
-                        val active = tag == name
-                        Column(Modifier.clickable { tag = name }.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(name, color = if (active) DiaryInk else DiaryMuted, fontSize = 12.sp)
-                            Spacer(Modifier.height(6.dp))
-                            Box(Modifier.width(if (active) 17.dp else 0.dp).height(1.5.dp).clip(CircleShape).background(DiaryInk))
-                        }
+                        Text(name, color = if (tag == name) DiaryInk else DiaryMuted, fontSize = 12.sp,
+                            modifier = Modifier.clickable { tag = name }.padding(vertical = 5.dp))
                     }
                 }
             }
-            if (shown.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp), horizontalAlignment = Alignment.Start) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(DiaryLine))
-                    Spacer(Modifier.height(24.dp))
-                    Text(if (all.isEmpty()) "第一页，留给今天。" else "暂时没有找到这段记录", color = DiaryInk,
-                        fontFamily = FontFamily.Serif, fontSize = 20.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Text(if (all.isEmpty()) "把想记住的事，慢慢写下来。" else "试试其他关键词或分类。", color = DiaryMuted, fontSize = 12.sp)
-                    if (all.isEmpty()) {
-                        Spacer(Modifier.height(17.dp))
-                        Text("开始写日记  ↗", color = DiaryInk, fontSize = 12.sp,
-                            modifier = Modifier.clickable { editing = null; page = "edit" })
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 7.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (shown.isEmpty()) {
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(top = 42.dp, bottom = 30.dp)
+                            .background(Color.White).padding(horizontal = 18.dp, vertical = 26.dp)) {
+                            Text(if (all.isEmpty()) "还没有日记" else "没有找到相关记录",
+                                color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 20.sp)
+                            Spacer(Modifier.height(9.dp))
+                            Text(if (all.isEmpty()) "写下第一段想留下来的话。" else "换个关键词或分类试试。",
+                                color = DiaryMuted, fontSize = 13.sp)
+                            if (all.isEmpty()) {
+                                Spacer(Modifier.height(17.dp))
+                                Text("写一篇日记  ↗", color = DiaryInk, fontSize = 13.sp,
+                                    modifier = Modifier.clickable { editing = null; page = "edit" })
+                            }
+                        }
                     }
-                }
-            } else {
-                items(shown, key = { it.id }) { entry ->
-                    DiaryPage(entry) { selectedEntry = entry; page = "read" }
+                } else {
+                    items(shown, key = { it.id }) { entry ->
+                        DiaryFeedCard(
+                            entry = entry,
+                            isLiked = liked.contains(entry.id),
+                            isSaved = saved.contains(entry.id),
+                            floor = all.indexOf(entry) + 1,
+                            onOpen = { selectedEntry = entry; page = "read" },
+                            onLike = { if (liked.contains(entry.id)) liked.remove(entry.id) else liked.add(entry.id) },
+                            onSave = { if (saved.contains(entry.id)) saved.remove(entry.id) else saved.add(entry.id) },
+                            onEdit = { editing = entry; selectedEntry = entry; page = "edit" }
+                        )
+                    }
                 }
             }
-            if (all.isNotEmpty()) item {
-                val thisMonthCount = all.count {
-                    SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date(it.at)) ==
-                        SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(today)
+            Row(
+                Modifier.fillMaxWidth().background(Color.White).padding(start = 15.dp, end = 13.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.weight(1f).height(43.dp).border(1.dp, Color(0xFFD8D8D8), RoundedCornerShape(7.dp))
+                    .clickable { editing = null; page = "edit" }.padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.CenterStart) {
+                    Text("写下想留下的话……", color = DiaryMuted, fontSize = 13.sp)
                 }
-                Column(Modifier.fillMaxWidth().padding(top = 3.dp)) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(DiaryLine))
-                    Spacer(Modifier.height(15.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("THIS MONTH", color = DiaryMuted, fontSize = 9.sp, letterSpacing = 2.sp)
-                            Spacer(Modifier.height(5.dp))
-                            Text(SimpleDateFormat("yyyy · MM", Locale.getDefault()).format(today),
-                                color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 18.sp)
-                        }
-                        Text("$thisMonthCount 篇", color = DiaryMuted, fontSize = 11.sp)
-                    }
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.size(43.dp).border(1.dp, Color(0xFFD8D8D8), RoundedCornerShape(7.dp))
+                    .clickable { editing = null; page = "edit" }, contentAlignment = Alignment.Center) {
+                    Text("➤", color = DiaryMuted, fontSize = 19.sp)
                 }
             }
         }
@@ -239,10 +195,10 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
         DiaryEditorScreen(editing, onBack = { page = if (editing == null) "list" else "read" },
             onSave = { title, body, selectedTag ->
                 val base = editing
-                val saved = MareaDiaryEntry(base?.id ?: UUID.randomUUID().toString(),
+                val savedEntry = MareaDiaryEntry(base?.id ?: UUID.randomUUID().toString(),
                     title, body, selectedTag, base?.at ?: System.currentTimeMillis())
-                MareaDiaryStore.save(context, saved)
-                selectedEntry = saved; editing = saved; page = "read"
+                MareaDiaryStore.save(context, savedEntry)
+                selectedEntry = savedEntry; editing = savedEntry; page = "read"
             },
             onDelete = editing?.let { target -> {
                 MareaDiaryStore.remove(context, target.id); editing = null; selectedEntry = null; page = "list"
@@ -251,37 +207,59 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
 }
 
 @Composable
-private fun DiaryPage(entry: MareaDiaryEntry, onClick: () -> Unit) {
-    val date = Date(entry.at)
-    val day = SimpleDateFormat("dd", Locale.getDefault()).format(date)
-    val month = SimpleDateFormat("yyyy · MM", Locale.getDefault()).format(date)
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 2.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.width(54.dp), horizontalAlignment = Alignment.Start) {
-                Text(day, color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 27.sp, lineHeight = 30.sp)
-                Spacer(Modifier.height(3.dp))
-                Text(month, color = DiaryMuted, fontSize = 9.sp)
+private fun DiaryFeedCard(
+    entry: MareaDiaryEntry,
+    isLiked: Boolean,
+    isSaved: Boolean,
+    floor: Int,
+    onOpen: () -> Unit,
+    onLike: () -> Unit,
+    onSave: () -> Unit,
+    onEdit: () -> Unit
+) {
+    val date = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(entry.at))
+    Column(Modifier.fillMaxWidth().background(Color.White).padding(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 0.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFE9E9E9)),
+                contentAlignment = Alignment.Center) {
+                Text("我", color = Color(0xFF555555), fontFamily = FontFamily.Serif, fontSize = 20.sp)
             }
-            Box(Modifier.width(1.dp).height(62.dp).background(DiaryLine))
-            Spacer(Modifier.width(15.dp))
+            Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(entry.tag, color = DiaryMuted, fontSize = 9.sp, letterSpacing = 1.1.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text("↗", color = DiaryMuted, fontSize = 13.sp)
-                }
-                Spacer(Modifier.height(7.dp))
-                Text(entry.title.ifBlank { "无标题" }, color = DiaryInk, fontFamily = FontFamily.Serif,
-                    fontSize = 18.sp, lineHeight = 25.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (entry.body.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(entry.body, color = Color(0xFF62676C), fontSize = 12.sp, lineHeight = 20.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+                Text("我", color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 17.sp)
+                Text("@自己 · ${entry.tag}", color = Color(0xFFAAAAAA), fontSize = 11.sp)
+            }
+            Text(if (isLiked) "♥" else "♡", color = if (isLiked) Color(0xFF9A7777) else Color(0xFFB8B8B8),
+                fontSize = 25.sp, modifier = Modifier.clickable(onClick = onLike).padding(horizontal = 4.dp))
+        }
+        Column(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(top = 13.dp, bottom = 13.dp)) {
+            if (entry.title.isNotBlank()) {
+                Text(entry.title, color = DiaryInk, fontFamily = FontFamily.Serif, fontSize = 19.sp,
+                    lineHeight = 28.sp)
+                Spacer(Modifier.height(5.dp))
+            }
+            Text(entry.body.ifBlank { " " }, color = Color(0xFF343434), fontSize = 17.sp,
+                lineHeight = 27.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("◷  $date  ·  #$floor", color = Color(0xFFB0B0B0), fontSize = 11.sp,
+                modifier = Modifier.clickable(onClick = onOpen))
+        }
+        Spacer(Modifier.height(13.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE5E5E5)))
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).fillMaxHeight().clickable(onClick = onLike), contentAlignment = Alignment.Center) {
+                Text(if (isLiked) "♥ 已喜欢" else "♡ 喜欢", color = if (isLiked) Color(0xFF9A7777) else Color(0xFFAAAAAA), fontSize = 13.sp)
+            }
+            Box(Modifier.width(1.dp).height(25.dp).background(Color(0xFFE8E8E8)))
+            Box(Modifier.weight(1f).fillMaxHeight().clickable(onClick = onSave), contentAlignment = Alignment.Center) {
+                Text(if (isSaved) "▣ 已收藏" else "⚐ 收藏", color = if (isSaved) DiaryInk else Color(0xFFAAAAAA), fontSize = 13.sp)
+            }
+            Box(Modifier.width(1.dp).height(25.dp).background(Color(0xFFE8E8E8)))
+            Box(Modifier.weight(1f).fillMaxHeight().clickable(onClick = onEdit), contentAlignment = Alignment.Center) {
+                Text("✎ 编辑", color = Color(0xFFAAAAAA), fontSize = 13.sp)
             }
         }
-        Spacer(Modifier.height(17.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(DiaryLine))
     }
 }
 
