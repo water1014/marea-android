@@ -219,7 +219,7 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
         DiaryReadScreen(selectedEntry!!, onBack = { page = "list" },
             onEdit = { editing = selectedEntry; page = "edit" },
             onDelete = { MareaDiaryStore.remove(context, selectedEntry!!.id); selectedEntry = null; page = "list" },
-            onMediaOpen = { selectedMedia = it; page = "media" })
+            onMediaOpen = { mediaReturnPage = page; selectedMedia = it; page = "media" })
     } else if (page == "edit") {
         DiaryEditorScreen(editing, onBack = { page = if (editing == null) "list" else "read" },
             onSave = { title, body, selectedTag, media ->
@@ -229,7 +229,6 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
                 MareaDiaryStore.save(context, savedEntry)
                 selectedEntry = savedEntry; editing = savedEntry; page = "read"
             },
-            onMediaOpen = { selectedMedia = it; page = "media" },
             onDelete = editing?.let { target -> {
                 MareaDiaryStore.remove(context, target.id); editing = null; selectedEntry = null; page = "list"
             } })
