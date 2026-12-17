@@ -173,7 +173,7 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
                             "\n\n你现在要在双人空间里发一条动态。只输出正文：1 到 3 句中文口语，像你自己在说话，不要引号、不要解释、不要标题、不要表情符号。"
                         val ask = "写一条此刻的动态。" + if (recent.isNotBlank()) "最近发生的事：$recent" else ""
                         val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            MareaApi.stream(cfg, prompt, listOf(true to ask)) { _, _ -> }
+                            MareaApi.stream(cfg, prompt, listOf(MareaApiMessage(true, ask)), context) { _, _ -> }
                         }
                         val text = result.content.trim().trim('"')
                         if (text.isNotBlank()) MareaMomentsStore.publish(context, text, null, "partner")
