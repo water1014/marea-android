@@ -31,6 +31,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -390,6 +393,48 @@ private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
 
 
 @Composable
+private fun DiaryImageViewer(media: MareaDiaryMedia, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var scale by remember(media.uri) { mutableFloatStateOf(1f) }
+    var offsetX by remember(media.uri) { mutableFloatStateOf(0f) }
+    var offsetY by remember(media.uri) { mutableFloatStateOf(0f) }
+    val gestureState = rememberTransformableState { zoomChange, panChange, _ ->
+        scale = (scale * zoomChange).coerceIn(1f, 5f)
+        offsetX = if (scale > 1f) offsetX + panChange.x else 0f
+        offsetY = if (scale > 1f) offsetY + panChange.y else 0f
+    }
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, media.uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(media.uri))?.use {
+                    BitmapFactory.decodeStream(it)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", color = Color.White, fontSize = 32.sp, modifier = Modifier.clickable(onClick = onBack).padding(end = 20.dp))
+            Spacer(Modifier.weight(1f))
+            Text(if (scale > 1f) "双指缩放 · " + (scale * 100).toInt() + "%" else "照片", color = Color(0xFFBBBBBB), fontSize = 12.sp)
+            Spacer(Modifier.weight(1f))
+            Text("重置", color = Color(0xFFBBBBBB), fontSize = 12.sp, modifier = Modifier.clickable { scale = 1f; offsetX = 0f; offsetY = 0f })
+        }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (bitmap != null) {
+                Image(bitmap = bitmap!!, contentDescription = null,
+                    modifier = Modifier.fillMaxWidth().graphicsLayer {
+                        scaleX = scale; scaleY = scale; translationX = offsetX; translationY = offsetY
+                    }.transformable(gestureState), contentScale = ContentScale.Fit)
+            } else {
+                Text("无法读取这张照片", color = Color(0xFFAAAAAA), fontSize = 13.sp)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+    }
+}
+
+@Composable
 private fun DiaryMediaGrid(
     media: List<MareaDiaryMedia>,
     compact: Boolean = false,
@@ -438,11 +483,15 @@ private fun DiaryMediaGrid(
                             .clip(RoundedCornerShape(5.dp))
                             .background(Color(0xFFE9E9E8))
                             .clickable {
-                                runCatching {
-                                    val intent = Intent(Intent.ACTION_VIEW)
-                                        .setDataAndType(Uri.parse(file.uri), file.mimeType)
-                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    context.startActivity(intent)
+                                if (image && onImageOpen != null) {
+                                    onImageOpen(file)
+                                } else {
+                                    runCatching {
+                                        val intent = Intent(Intent.ACTION_VIEW)
+                                            .setDataAndType(Uri.parse(file.uri), file.mimeType)
+                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        context.startActivity(intent)
+                                    }
                                 }
                             },
                         contentAlignment = Alignment.Center
