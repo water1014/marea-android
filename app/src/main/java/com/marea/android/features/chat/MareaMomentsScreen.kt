@@ -175,7 +175,7 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
                         val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             MareaApi.stream(cfg, prompt, listOf(true to ask)) { _, _ -> }
                         }
-                        val text = result.content.trim().removeSurrounding(""")
+                        val text = result.content.trim().trim('"')
                         if (text.isNotBlank()) MareaMomentsStore.publish(context, text, null, "partner")
                         else aiHint = "他没写出内容，再点一次。"
                     } catch (error: Exception) {
