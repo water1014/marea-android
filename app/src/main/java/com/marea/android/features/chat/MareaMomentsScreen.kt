@@ -1,4 +1,8 @@
 package com.marea.android.features.chat
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 
 import android.content.Context
 import android.content.Intent
@@ -382,7 +386,10 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
         }
     }
 
-    viewerImage?.let { uri -> MomentImageViewer(uri) { viewerImage = null } }
+    viewerImage?.let { uri ->
+        val uris = shown.mapNotNull { it.imageUri }.ifEmpty { listOf(uri) }
+        MomentPhotoViewer(uris, uri) { viewerImage = null }
+    }
 
     if (showComposer) {
         MomentComposer(
@@ -557,24 +564,46 @@ private fun MomentComposer(initial: Moment?, myName: String, partnerName: String
     )
 }
 @Composable
-private fun MomentImageViewer(uri: String, onDismiss: () -> Unit) {
+private fun MomentPhotoViewer(uris: List<String>, startUri: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val bitmap = rememberBitmap(context, uri)
+    val start = uris.indexOfFirst { it == startUri }.coerceAtLeast(0)
+    val pager = rememberPagerState(initialPage = start) { uris.size }
+    var chrome by remember { mutableStateOf(true) }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(
-            Modifier.fillMaxSize().background(Color.Black).clickable(onClick = onDismiss),
-            contentAlignment = Alignment.Center
-        ) {
-            if (bitmap != null) {
-                Image(
-                    bitmap.asImageBitmap(),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentScale = ContentScale.Fit
-                )
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { pageIndex ->
+                val uri = uris.getOrNull(pageIndex)
+                if (uri != null) {
+                    val bitmap = rememberBitmap(context, uri)
+                    Box(Modifier.fillMaxSize().clickable { chrome = !chrome }, contentAlignment = Alignment.Center) {
+                        if (bitmap != null) {
+                            Image(
+                                bitmap.asImageBitmap(),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxWidth(),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                    }
+                }
+            }
+            if (chrome) {
+                Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) { Text("‹", color = Color.White, fontSize = 24.sp) }
+                    Spacer(Modifier.weight(1f))
+                    Text("${pager.currentPage + 1} / ${uris.size}", color = Color.White, fontSize = 13.sp)
+                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.size(36.dp))
+                }
             }
         }
     }
