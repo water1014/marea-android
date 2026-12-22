@@ -102,7 +102,9 @@ private data class ChatMessage(
     val isError: Boolean = false,
     val reasoning: String? = null,
     val usage: String? = null,
-    val imageUri: String? = null
+    val imageUri: String? = null,
+    val attachments: List<ChatFileAttachment> = emptyList(),
+    val links: List<ChatLink> = emptyList()
 )
 
 @Composable
@@ -138,6 +140,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     var draft by remember { mutableStateOf("") }
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var viewerImage by remember { mutableStateOf<String?>(null) }
+    var viewingAttachment by remember { mutableStateOf<ChatFileAttachment?>(null) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var isSending by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -154,7 +157,13 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
 
     fun saveMessages() {
         val array = JSONArray()
-        messages.forEach { array.put(JSONObject().put("id", it.id).put("text", it.text).put("fromUser", it.fromUser).put("at", it.at).put("isError", it.isError).put("reasoning", it.reasoning ?: "").put("usage", it.usage ?: "").put("imageUri", it.imageUri ?: "")) }
+        messages.forEach { msg ->
+            val files = JSONArray()
+            msg.attachments.forEach { a -> files.put(JSONObject().put("name", a.name).put("path", a.path).put("mime", a.mime).put("size", a.size)) }
+            val links = JSONArray()
+            msg.links.forEach { l -> links.put(JSONObject().put("url", l.url).put("title", l.title).put("desc", l.desc)) }
+            array.put(JSONObject().put("id", msg.id).put("text", msg.text).put("fromUser", msg.fromUser).put("at", msg.at).put("isError", msg.isError).put("reasoning", msg.reasoning ?: "").put("usage", msg.usage ?: "").put("imageUri", msg.imageUri ?: "").put("attachments", files).put("links", links))
+        }
         preferences.edit().putString("messages", array.toString()).apply()
     }
 
@@ -165,40 +174,81 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             onOpenSettings()
             return
         }
-        val systemPrompt = MareaApi.systemPromptWithMemory(context)
+        val abilities = "\n\n【你能做的事】\n" +
+            "- 需要联网查资料、看最新消息时，只输出 [SEARCH]搜索词[/SEARCH]，系统会替你联网查好，把结果交回来你再回答；不要假装已经查过。\n" +
+            "- 分享网页或出处用 [LINK url=\"https://...\" title=\"标题\" desc=\"一句说明\"]，系统会显示成链接卡片，点开就能看。\n" +
+            "- 要真的给我发文件（文档、图稿、清单、网页等），用 [FILE name=\"文件名.ext\" mime=\"类型\"]文件完整内容[/FILE]。系统会把内容真正写成文件存下来发给我，文件本身就是成品，不要再说“你可以复制保存”。\n"
+        val baseSystem = MareaApi.systemPromptWithMemory(context) + abilities
         val history = messages.filter { !it.isError }
             .takeLast(cfg.contextLimit.coerceIn(2, 200))
-            .map { MareaApiMessage(it.fromUser, it.text, it.imageUri) }
+            .map { msg ->
+                val extra = buildString {
+                    if (msg.attachments.isNotEmpty()) append("\n（随消息发了文件：" + msg.attachments.joinToString("、") { it.name } + "）")
+                    if (msg.links.isNotEmpty()) append("\n（链接：" + msg.links.joinToString("、") { it.url } + "）")
+                }
+                val body = msg.text.ifBlank { if (msg.imageUri != null) "[图片]" else msg.text }
+                MareaApiMessage(msg.fromUser, body + extra, msg.imageUri)
+            }
         val placeholderId = UUID.randomUUID().toString()
         messages.add(ChatMessage(placeholderId, "", false))
         isSending = true
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val webSearchOn = preferences.getBoolean("chat_web_search", true)
         scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    MareaApi.stream(cfg, systemPrompt, history, context) { content, reasoning ->
-                        handler.post {
-                            val i = messages.indexOfFirst { it.id == placeholderId }
-                            if (i >= 0) {
-                                messages[i] = messages[i].copy(
-                                    text = content,
-                                    reasoning = reasoning.takeIf { it.isNotBlank() }
-                                )
+                var sysPrompt = baseSystem
+                var finalContent = ""
+                var finalReasoning: String? = null
+                var finalUsage: String? = null
+                var round = 0
+                while (true) {
+                    val result = withContext(Dispatchers.IO) {
+                        MareaApi.stream(cfg, sysPrompt, history, context) { content, reasoning ->
+                            handler.post {
+                                val i = messages.indexOfFirst { it.id == placeholderId }
+                                if (i >= 0) {
+                                    val visible = if (content.contains("[SEARCH]")) "" else content
+                                    messages[i] = messages[i].copy(
+                                        text = visible,
+                                        reasoning = reasoning.takeIf { it.isNotBlank() }
+                                    )
+                                }
                             }
                         }
                     }
+                    val parsed = MareaChatArtifacts.parse(result.content)
+                    if (parsed.searchQuery != null && webSearchOn && round < 2) {
+                        round++
+                        val q = parsed.searchQuery
+                        handler.post {
+                            val i = messages.indexOfFirst { it.id == placeholderId }
+                            if (i >= 0) messages[i] = messages[i].copy(text = "正在联网查：" + q)
+                        }
+                        val hits = withContext(Dispatchers.IO) { MareaWebSearch.search(q) }
+                        val block = if (hits.isEmpty()) "（这次没搜到结果，直接回答或直说没查到，不要再输出 [SEARCH]）" else MareaWebSearch.formatForPrompt(hits)
+                        sysPrompt = baseSystem + "\n\n【系统已替你联网，搜索「" + q + "」的结果】\n" + block +
+                            "\n请据此直接回答；不要再输出 [SEARCH]；引用来源用 [LINK url=\"...\" title=\"...\"]。"
+                        continue
+                    }
+                    finalContent = result.content
+                    finalReasoning = result.reasoning
+                    finalUsage = result.usageNote
+                    break
                 }
+                val parsed = MareaChatArtifacts.parse(finalContent)
+                val attachments = if (parsed.files.isEmpty()) emptyList() else withContext(Dispatchers.IO) { MareaChatArtifacts.saveFiles(context, parsed.files) }
                 val i = messages.indexOfFirst { it.id == placeholderId }
                 if (i >= 0) {
                     messages[i] = messages[i].copy(
-                        text = result.content,
-                        reasoning = result.reasoning,
-                        usage = result.usageNote
+                        text = parsed.text,
+                        reasoning = finalReasoning,
+                        usage = finalUsage,
+                        attachments = attachments,
+                        links = parsed.links
                     )
                 }
                 saveMessages()
-                val chatPrefs = context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE)
-                if (chatPrefs.getBoolean("chat_sound", true) && !chatPrefs.getBoolean("chat_dnd", false)) {
+                if (preferences.getBoolean("chat_sound", true) && !preferences.getBoolean("chat_dnd", false)) {
                     runCatching {
                         val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
                         android.media.RingtoneManager.getRingtone(context, uri)?.play()
@@ -222,7 +272,6 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             }
         }
     }
-
     var pendingImage by remember { mutableStateOf<String?>(null) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -309,6 +358,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                             containerWidth = maxWidth,
                             glassBackdrop = bubbleBackdrop,
                             onImageClick = { viewerImage = it },
+                            onOpenAttachment = { viewingAttachment = it },
                             onLongClick = { selectedMessage = message }
                         )
                     }
@@ -472,6 +522,9 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     viewerImage?.let { uri ->
         ChatImageViewer(uri) { viewerImage = null }
     }
+    viewingAttachment?.let { att ->
+        MareaAttachmentViewer(att) { viewingAttachment = null }
+    }
 
     selectedMessage?.let { message ->
         AlertDialog(
@@ -539,13 +592,35 @@ private fun readChatMessages(raw: String): List<ChatMessage> = runCatching {
             val item = array.getJSONObject(index)
             val text = item.optString("text")
             val imageUri = item.optString("imageUri").takeIf { it.isNotBlank() }
-            if (text.isNotBlank() || imageUri != null) add(ChatMessage(
+            val atts = runCatching {
+                val arr = item.optJSONArray("attachments") ?: JSONArray()
+                buildList {
+                    for (k in 0 until arr.length()) {
+                        val a = arr.getJSONObject(k)
+                        val path = a.optString("path")
+                        if (path.isNotBlank()) add(ChatFileAttachment(a.optString("name"), path, a.optString("mime"), a.optLong("size", 0L)))
+                    }
+                }
+            }.getOrDefault(emptyList())
+            val lks = runCatching {
+                val arr = item.optJSONArray("links") ?: JSONArray()
+                buildList {
+                    for (k in 0 until arr.length()) {
+                        val l = arr.getJSONObject(k)
+                        val url = l.optString("url")
+                        if (url.isNotBlank()) add(ChatLink(url, l.optString("title"), l.optString("desc")))
+                    }
+                }
+            }.getOrDefault(emptyList())
+            if (text.isNotBlank() || imageUri != null || atts.isNotEmpty() || lks.isNotEmpty()) add(ChatMessage(
                 item.optString("id").ifBlank { UUID.randomUUID().toString() }, text,
                 item.optBoolean("fromUser"), item.optLong("at", 0L),
                 item.optBoolean("isError", false),
                 item.optString("reasoning").takeIf { it.isNotBlank() },
                 item.optString("usage").takeIf { it.isNotBlank() },
-                imageUri
+                imageUri,
+                atts,
+                lks
             ))
         }
     }
@@ -561,6 +636,7 @@ private fun MareaMessageBlock(
     containerWidth: androidx.compose.ui.unit.Dp,
     glassBackdrop: com.kyant.backdrop.Backdrop? = null,
     onImageClick: (String) -> Unit = {},
+    onOpenAttachment: (ChatFileAttachment) -> Unit = {},
     onLongClick: () -> Unit
 ) {
     val st = MareaChatStyleStore.style
@@ -674,6 +750,20 @@ private fun MareaMessageBlock(
                         color = bubble.background,
                         shadowElevation = bubble.shadow.dp
                     ) { bubbleContent() }
+                }
+            }
+        }
+        if (message.attachments.isNotEmpty() || message.links.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            val attachContext = LocalContext.current
+            Column(horizontalAlignment = if (isUser) Alignment.End else Alignment.Start) {
+                message.attachments.forEach { att ->
+                    MareaFileCard(att) { onOpenAttachment(att) }
+                    Spacer(Modifier.height(5.dp))
+                }
+                message.links.forEach { link ->
+                    MareaLinkCard(link) { openMareaLink(attachContext, link.url) }
+                    Spacer(Modifier.height(5.dp))
                 }
             }
         }
