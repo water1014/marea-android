@@ -1,6 +1,8 @@
 package com.marea.android.features.chat
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.OutlinedTextField
@@ -105,6 +107,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
+internal data class ChatQuote(val name: String, val text: String)
 internal data class ChatMessage(
     val id: String,
     val text: String,
@@ -115,8 +118,13 @@ internal data class ChatMessage(
     val usage: String? = null,
     val imageUri: String? = null,
     val attachments: List<ChatFileAttachment> = emptyList(),
-    val links: List<ChatLink> = emptyList()
-)
+    val links: List<ChatLink> = emptyList(),
+    val imageUris: List<String> = emptyList(),
+    val quote: ChatQuote? = null,
+    val interrupted: Boolean = false
+) {
+    fun images(): List<String> = imageUris.filter { it.isNotBlank() }.ifEmpty { listOfNotNull(imageUri?.takeIf { it.isNotBlank() }) }
+}
 
 @Composable
 fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {}, onOpenSettings: () -> Unit = {}) {
@@ -147,7 +155,9 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     val messages = MareaChatRuntime.messages
     var draft by remember { mutableStateOf("") }
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
-    var viewerImage by remember { mutableStateOf<String?>(null) }
+    var viewerUris by remember { mutableStateOf<List<String>>(emptyList()) }
+    var viewerStart by remember { mutableStateOf(0) }
+    var replyQuote by remember { mutableStateOf<ChatMessage?>(null) }
     var viewingAttachment by remember { mutableStateOf<ChatFileAttachment?>(null) }
     var showEmoji by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
@@ -208,6 +218,20 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         }
     }
     fun hasPending(): Boolean = pendingImages.isNotEmpty() || pendingFiles.isNotEmpty()
+    fun retryInterrupted(message: ChatMessage) {
+        if (isSending) return
+        val index = messages.indexOfFirst { it.id == message.id }
+        if (index < 0) return
+        while (messages.size > index) messages.removeAt(messages.lastIndex)
+        saveMessages()
+        requestReply()
+    }
+    fun requestContinue() {
+        MareaChatRuntime.requestReply(
+            context,
+            "你上一条回复被中断了。请从断掉的地方接着往下写，不要重复已经写过的内容，也不要从头重新开始。直接续写，不要解释。"
+        ) { onOpenSettings() }
+    }
     fun sendMessage() {
         if (isSending) return
         val prompt = draft.trim()
@@ -226,29 +250,32 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             }
             editingId = null
         }
+        val quote = replyQuote?.let { q ->
+            ChatQuote(if (q.fromUser) userName else companionName, q.text.take(300))
+        }
         val now = System.currentTimeMillis()
         if (imgs.isNotEmpty()) {
-            imgs.forEachIndexed { index, uri ->
-                messages.add(
-                    ChatMessage(
-                        UUID.randomUUID().toString(),
-                        if (index == 0 && files.isEmpty()) prompt else "",
-                        true,
-                        at = now + index,
-                        imageUri = uri
-                    )
+            messages.add(
+                ChatMessage(
+                    UUID.randomUUID().toString(),
+                    if (files.isEmpty()) prompt else "",
+                    true,
+                    at = now,
+                    imageUris = imgs,
+                    quote = quote
                 )
-            }
+            )
             if (files.isNotEmpty()) {
-                messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true, at = now + imgs.size, attachments = files))
+                messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true, at = now + 1, attachments = files))
             }
         } else if (files.isNotEmpty()) {
-            messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true, at = now, attachments = files))
+            messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true, at = now, attachments = files, quote = quote))
         } else {
-            messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true, at = now))
+            messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true, at = now, quote = quote))
         }
         saveMessages()
         draft = ""
+        replyQuote = null
         pendingImages = emptyList()
         pendingFiles = emptyList()
         requestReply()
@@ -302,10 +329,20 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                             isUser = message.fromUser,
                             containerWidth = maxWidth,
                             glassBackdrop = bubbleBackdrop,
-                            onImageClick = { viewerImage = it },
+                            onImageClick = { uris, index -> viewerUris = uris; viewerStart = index },
                             onOpenAttachment = { viewingAttachment = it },
                             onLongClick = { selectedMessage = message }
                         )
+                        if (message.interrupted && !message.fromUser && !isSending) {
+                            val canContinue = message.text.isNotBlank() && !message.text.startsWith("（已停止回复）") && !message.text.startsWith("请求失败")
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 46.dp, top = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (canContinue) MareaSmallAction("继续写") { requestContinue() }
+                                MareaSmallAction("重试") { retryInterrupted(message) }
+                            }
+                        }
                     }
                     if (isSending && (messages.lastOrNull()?.let { !it.fromUser && it.text.isBlank() } ?: true)) item {
                         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -351,6 +388,28 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 )
                 .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)
         ) {
+            replyQuote?.let { q ->
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x14000000)).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "引用 " + (if (q.fromUser) userName else companionName) + "：" + q.text.replace("\n", " ").take(42),
+                        fontSize = 11.sp,
+                        color = Color(0xFF6E6E6E),
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        Icons.Outlined.Close,
+                        contentDescription = "取消引用",
+                        tint = Color(0xFF7A7A7A),
+                        modifier = Modifier.size(14.dp).clickable { replyQuote = null }
+                    )
+                }
+            }
             if (pendingImages.isNotEmpty() || pendingFiles.isNotEmpty()) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
@@ -516,8 +575,8 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         }
         }
     }
-    viewerImage?.let { uri ->
-        ChatImageViewer(uri) { viewerImage = null }
+    if (viewerUris.isNotEmpty()) {
+        ChatImageViewer(viewerUris, viewerStart) { viewerUris = emptyList() }
     }
     viewingAttachment?.let { att ->
         MareaAttachmentViewer(att) { viewingAttachment = null }
@@ -544,30 +603,52 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 }) { Text("复制", color = Color(0xFF111111)) }
             },
             dismissButton = {
-                Row {
-                    if (!message.fromUser && !isSending) {
-                        TextButton(onClick = { regenerateFrom(message) }) {
-                            Text("重新生成", color = Color(0xFF111111))
+                Column(horizontalAlignment = Alignment.End) {
+                    Row {
+                        if (message.text.isNotBlank()) {
+                            TextButton(onClick = { replyQuote = message; selectedMessage = null }) {
+                                Text("引用", color = Color(0xFF111111))
+                            }
+                            TextButton(onClick = {
+                                MareaMemoryStore.save(
+                                    context,
+                                    MareaMemoryEntry(
+                                        id = UUID.randomUUID().toString(),
+                                        title = message.text.trim().take(14),
+                                        body = message.text.trim(),
+                                        category = "关键",
+                                        pinned = false,
+                                        at = System.currentTimeMillis()
+                                    )
+                                )
+                                selectedMessage = null
+                            }) { Text("存记忆", color = Color(0xFF111111)) }
                         }
                     }
-                    if (message.fromUser && !isSending) {
-                        TextButton(onClick = {
-                            editingId = message.id
-                            draft = message.text
-                            selectedMessage = null
-                        }) { Text("编辑", color = Color(0xFF111111)) }
+                    Row {
+                        if (!message.fromUser && !isSending) {
+                            TextButton(onClick = { regenerateFrom(message) }) {
+                                Text("重新生成", color = Color(0xFF111111))
+                            }
+                        }
+                        if (message.fromUser && !isSending) {
+                            TextButton(onClick = {
+                                editingId = message.id
+                                draft = message.text
+                                selectedMessage = null
+                            }) { Text("编辑", color = Color(0xFF111111)) }
+                        }
+                        TextButton(onClick = { messages.removeAll { it.id == message.id }; saveMessages(); selectedMessage = null }) {
+                            Text("删除", color = Color(0xFF111111))
+                        }
+                        TextButton(onClick = { selectedMessage = null }) { Text("取消", color = Color(0xFF777777)) }
                     }
-                    TextButton(onClick = { messages.removeAll { it.id == message.id }; saveMessages(); selectedMessage = null }) {
-                        Text("删除", color = Color(0xFF111111))
-                    }
-                    TextButton(onClick = { selectedMessage = null }) { Text("取消", color = Color(0xFF777777)) }
                 }
             },
             containerColor = Color.White
         )
     }
 }
-
 @Composable
 private fun ProfileAvatar(uri:String?,fallback:String,modifier:Modifier=Modifier) {
  val context=LocalContext.current
@@ -598,6 +679,11 @@ private fun readChatMessages(raw: String): List<ChatMessage> = runCatching {
             val item = array.getJSONObject(index)
             val text = item.optString("text")
             val imageUri = item.optString("imageUri").takeIf { it.isNotBlank() }
+            val imageUris = runCatching {
+                val arr = item.optJSONArray("imageUris") ?: JSONArray()
+                buildList { for (k in 0 until arr.length()) { val u = arr.optString(k); if (u.isNotBlank()) add(u) } }
+            }.getOrDefault(emptyList()).ifEmpty { listOfNotNull(imageUri) }
+            val quote = item.optString("quoteText").takeIf { it.isNotBlank() }?.let { ChatQuote(item.optString("quoteName"), it) }
             val atts = runCatching {
                 val arr = item.optJSONArray("attachments") ?: JSONArray()
                 buildList {
@@ -618,19 +704,23 @@ private fun readChatMessages(raw: String): List<ChatMessage> = runCatching {
                     }
                 }
             }.getOrDefault(emptyList())
-            if (text.isNotBlank() || imageUri != null || atts.isNotEmpty() || lks.isNotEmpty()) add(ChatMessage(
-                item.optString("id").ifBlank { UUID.randomUUID().toString() }, text,
-                item.optBoolean("fromUser"), item.optLong("at", 0L),
-                item.optBoolean("isError", false),
-                item.optString("reasoning").takeIf { it.isNotBlank() },
-                item.optString("usage").takeIf { it.isNotBlank() },
-                imageUri,
-                atts,
-                lks
+            if (text.isNotBlank() || imageUris.isNotEmpty() || atts.isNotEmpty() || lks.isNotEmpty()) add(ChatMessage(
+                id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
+                text = text,
+                fromUser = item.optBoolean("fromUser"),
+                at = item.optLong("at", 0L),
+                isError = item.optBoolean("isError", false),
+                reasoning = item.optString("reasoning").takeIf { it.isNotBlank() },
+                usage = item.optString("usage").takeIf { it.isNotBlank() },
+                imageUri = imageUris.firstOrNull(),
+                attachments = atts,
+                links = lks,
+                imageUris = imageUris,
+                quote = quote,
+                                interrupted = item.optBoolean("interrupted", false)
             ))
         }
-    }
-}.getOrDefault(emptyList())
+    }.getOrDefault(emptyList())
 
 
 @Composable
@@ -641,7 +731,7 @@ private fun MareaMessageBlock(
     isUser: Boolean,
     containerWidth: androidx.compose.ui.unit.Dp,
     glassBackdrop: com.kyant.backdrop.Backdrop? = null,
-    onImageClick: (String) -> Unit = {},
+    onImageClick: (List<String>, Int) -> Unit = { _, _ -> },
     onOpenAttachment: (ChatFileAttachment) -> Unit = {},
     onLongClick: () -> Unit
 ) {
@@ -670,6 +760,10 @@ private fun MareaMessageBlock(
             MareaDashedDivider(meta.lineColor)
             Spacer(Modifier.height(7.dp))
         }
+        message.quote?.let { q ->
+            MareaQuoteBlock(q)
+            Spacer(Modifier.height(4.dp))
+        }
         MareaReasoning(message)
         if (plain) {
             Column(
@@ -677,8 +771,8 @@ private fun MareaMessageBlock(
                     detectTapGestures(onLongPress = { onLongClick() })
                 }
             ) {
-                if (!message.imageUri.isNullOrBlank()) {
-                    MareaChatImage(message.imageUri, onImageClick)
+                if (message.images().isNotEmpty()) {
+                    MareaChatImages(message.images(), onImageClick)
                 }
                 if (message.text.isNotBlank()) {
                     SelectionContainer {
@@ -699,8 +793,8 @@ private fun MareaMessageBlock(
                 val bubbleShape = RoundedCornerShape(bubble.radius.dp)
                 val bubbleContent: @Composable () -> Unit = {
                     Column {
-                        if (partIndex == 0 && !message.imageUri.isNullOrBlank()) {
-                            MareaChatImage(message.imageUri, onImageClick)
+                        if (partIndex == 0 && message.images().isNotEmpty()) {
+                            MareaChatImages(message.images(), onImageClick)
                         }
                         if (part.isNotBlank()) {
                             SelectionContainer {
@@ -1100,27 +1194,42 @@ private fun GlassPill(
 }
 
 @Composable
-private fun ChatImageViewer(uri: String, onDismiss: () -> Unit) {
+private fun ChatImageViewer(uris: List<String>, startIndex: Int, onDismiss: () -> Unit) {
+    if (uris.isEmpty()) return
     val context = LocalContext.current
-    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uri) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
-        }
-    }
+    val pagerState = rememberPagerState(initialPage = startIndex.coerceIn(0, uris.lastIndex)) { uris.size }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Box(
-            Modifier.fillMaxSize().background(Color.Black).clickable(onClick = onDismiss),
-            contentAlignment = Alignment.Center
+            Modifier.fillMaxSize().background(Color.Black)
+                .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) }
         ) {
-            bitmap?.let {
-                Image(
-                    bitmap = it.asImageBitmap(),
-                    contentDescription = "图片",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                val uri = uris[page]
+                val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uri) {
+                    value = withContext(Dispatchers.IO) {
+                        runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
+                    }
+                }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    bitmap?.let {
+                        Image(
+                            bitmap = it.asImageBitmap(),
+                            contentDescription = "图片",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+            }
+            if (uris.size > 1) {
+                Text(
+                    (pagerState.currentPage + 1).toString() + " / " + uris.size,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp)
                 )
             }
         }
@@ -1239,12 +1348,14 @@ internal object MareaChatRuntime {
             msg.attachments.forEach { a -> files.put(JSONObject().put("name", a.name).put("path", a.path).put("mime", a.mime).put("size", a.size)) }
             val links = JSONArray()
             msg.links.forEach { l -> links.put(JSONObject().put("url", l.url).put("title", l.title).put("desc", l.desc)) }
-            array.put(JSONObject().put("id", msg.id).put("text", msg.text).put("fromUser", msg.fromUser).put("at", msg.at).put("isError", msg.isError).put("reasoning", msg.reasoning ?: "").put("usage", msg.usage ?: "").put("imageUri", msg.imageUri ?: "").put("attachments", files).put("links", links))
+            val imgArr = JSONArray()
+            msg.images().forEach { imgArr.put(it) }
+            array.put(JSONObject().put("id", msg.id).put("text", msg.text).put("fromUser", msg.fromUser).put("at", msg.at).put("isError", msg.isError).put("reasoning", msg.reasoning ?: "").put("usage", msg.usage ?: "").put("imageUri", msg.imageUri ?: "").put("imageUris", imgArr).put("attachments", files).put("links", links).put("quoteName", msg.quote?.name ?: "").put("quoteText", msg.quote?.text ?: "").put("interrupted", msg.interrupted))
         }
         prefs(context).edit().putString("messages", array.toString()).apply()
     }
 
-    fun requestReply(context: Context, onNotReady: () -> Unit) {
+    fun requestReply(context: Context, continueNote: String? = null, onNotReady: () -> Unit) {
         if (isSending) return
         val cfg = MareaApi.load(context)
         if (!cfg.isReady) {
@@ -1258,8 +1369,8 @@ internal object MareaChatRuntime {
             "- 需要联网查资料、看最新消息时，只输出 [SEARCH]搜索词[/SEARCH]，系统会替你联网查好，把结果交回来你再回答；不要假装已经查过。\n" +
             "- 分享网页或出处用 [LINK url=\"https://...\" title=\"标题\" desc=\"一句说明\"]，系统会显示成链接卡片，点开就能看。\n" +
             "- 要真的给我发文件（文档、图稿、清单、网页等），用 [FILE name=\"文件名.ext\" mime=\"类型\"]文件完整内容[/FILE]。系统会把内容真正写成文件存下来发给我，文件本身就是成品，不要再说“你可以复制保存”。\n"
-        val baseSystem = MareaApi.systemPromptWithMemory(appContext) + abilities
-        val history = messages.filter { !it.isError }
+        val baseSystem = MareaApi.systemPromptWithMemory(appContext) + abilities + if (continueNote != null) "\n\n【系统提示】" + continueNote else ""
+        val history = messages.filter { !it.isError || it.interrupted }
             .takeLast(cfg.contextLimit.coerceIn(2, 200))
             .map { msg ->
                 val extra = buildString {
@@ -1273,10 +1384,11 @@ internal object MareaChatRuntime {
                         }
                     }
                     if (msg.links.isNotEmpty()) append("\n（链接：" + msg.links.joinToString("、") { it.url } + "）")
-                }
-                val body = msg.text.ifBlank { if (msg.imageUri != null) "[图片]" else msg.text }
-                MareaApiMessage(msg.fromUser, body + extra, msg.imageUri)
-            }
+                                    if (msg.quote != null) append("\n（这是在回复「" + msg.quote.name + "：" + msg.quote.text.take(80) + "」）")
+}
+                val body = msg.text.ifBlank { if (msg.images().isNotEmpty()) "[图片]" else msg.text }
+                MareaApiMessage(msg.fromUser, body + extra, msg.images())
+            }.let { list -> if (continueNote != null) list + MareaApiMessage(true, "接着上面没说完的继续写，不要重复，不要从头开始。") else list }
         val id = UUID.randomUUID().toString()
         val stop = java.util.concurrent.atomic.AtomicBoolean(false)
         stopFlag = stop
@@ -1355,8 +1467,8 @@ internal object MareaChatRuntime {
                     val i = messages.indexOfFirst { it.id == id }
                     if (i >= 0) {
                         val cur = messages[i].text
-                        messages[i] = if (cur.isBlank()) messages[i].copy(text = "（已停止回复）", isError = true)
-                            else messages[i].copy(text = cur + "\n\n（已停止）")
+                        messages[i] = if (cur.isBlank()) messages[i].copy(text = "（已停止回复）", isError = true, interrupted = true)
+                            else messages[i].copy(text = cur + "\n\n（已停止）", isError = true, interrupted = true)
                     }
                     save(appContext)
                 }
@@ -1369,7 +1481,7 @@ internal object MareaChatRuntime {
                         val partial = messages[i].text
                         messages[i] = messages[i].copy(
                             text = if (partial.isBlank()) "请求失败：" + reason else partial + "\n\n[中断] " + reason,
-                            isError = true
+                            isError = true, interrupted = true
                         )
                     } else {
                         messages.add(ChatMessage(UUID.randomUUID().toString(), "请求失败：" + reason, false, isError = true))
@@ -1403,12 +1515,89 @@ internal object MareaChatRuntime {
         val i = messages.indexOfFirst { it.id == id }
         if (i >= 0) {
             val cur = messages[i].text
-            messages[i] = if (cur.isBlank()) messages[i].copy(text = "（已停止回复）", isError = true)
-                else messages[i].copy(text = cur + "\n\n（已停止）")
+            messages[i] = if (cur.isBlank()) messages[i].copy(text = "（已停止回复）", isError = true, interrupted = true)
+                else messages[i].copy(text = cur + "\n\n（已停止）", isError = true, interrupted = true)
         }
         placeholderId = null
         isSending = false
         job = null
         save(context)
+    }
+}
+
+@Composable
+private fun MareaQuoteBlock(quote: ChatQuote) {
+    Row(
+        Modifier.widthIn(max = 250.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x12000000))
+    ) {
+        Box(Modifier.width(2.dp).height(34.dp).background(Color(0x55000000)))
+        Spacer(Modifier.width(6.dp))
+        Column(Modifier.padding(end = 8.dp, top = 3.dp, bottom = 3.dp)) {
+            Text(quote.name, fontSize = 10.sp, color = Color(0xFF8C8C8C), fontFamily = MareaSerif, maxLines = 1)
+            Text(
+                quote.text.replace("\n", " "),
+                fontSize = 11.sp,
+                color = Color(0xFF6A6A6A),
+                fontFamily = MareaSerif,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun MareaChatImages(uris: List<String>, onImageClick: (List<String>, Int) -> Unit) {
+    if (uris.isEmpty()) return
+    if (uris.size == 1) {
+        MareaChatImage(uris[0]) { onImageClick(uris, 0) }
+        return
+    }
+    val columns = if (uris.size == 2 || uris.size == 4) 2 else 3
+    val cell = if (uris.size <= 4) 88.dp else 66.dp
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        var index = 0
+        uris.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                row.forEach { uri ->
+                    val mine = index++
+                    MareaChatThumb(uri, Modifier.size(cell)) { onImageClick(uris, mine) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MareaChatThumb(uri: String, modifier: Modifier, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it, null, opts) }
+            }.getOrNull()
+        }
+    }
+    Box(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFFF0F0F0)).clickable(onClick = onClick)) {
+        val bmp = bitmap
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        }
+    }
+}
+
+@Composable
+private fun MareaSmallAction(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x14000000))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 5.dp)
+    ) {
+        Text(label, fontSize = 11.sp, color = Color(0xFF4A4A4A), fontFamily = MareaSerif)
     }
 }
