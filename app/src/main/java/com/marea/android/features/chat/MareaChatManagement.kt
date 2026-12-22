@@ -60,6 +60,7 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
     var sound by remember { mutableStateOf(prefs.getBoolean("chat_sound", true)) }
     var pin by remember { mutableStateOf(prefs.getBoolean("chat_pin", false)) }
     var showReasoning by remember { mutableStateOf(prefs.getBoolean("chat_show_reasoning", true)) }
+    var webSearch by remember { mutableStateOf(prefs.getBoolean("chat_web_search", true)) }
 
     var showSearch by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -186,6 +187,8 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
                 MgSwitchRow("置顶聊天", pin) { pin = it; putBool("chat_pin", it) }
                 MgDivider()
                 MgSwitchRow("显示思考过程", showReasoning) { showReasoning = it; putBool("chat_show_reasoning", it) }
+                MgDivider()
+                MgSwitchRow("让他联网查找（发文件/发链接也在这里）", webSearch) { webSearch = it; putBool("chat_web_search", it) }
             }
 
             Spacer(Modifier.height(20.dp))
