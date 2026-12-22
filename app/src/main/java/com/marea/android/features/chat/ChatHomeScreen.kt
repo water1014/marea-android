@@ -720,7 +720,8 @@ private fun readChatMessages(raw: String): List<ChatMessage> = runCatching {
                                 interrupted = item.optBoolean("interrupted", false)
             ))
         }
-    }.getOrDefault(emptyList())
+    }
+}.getOrDefault(emptyList())
 
 
 @Composable
