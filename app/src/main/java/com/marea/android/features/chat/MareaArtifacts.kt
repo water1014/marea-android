@@ -1,6 +1,7 @@
 package com.marea.android.features.chat
 import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -136,6 +137,31 @@ object MareaChatArtifacts {
         }
     }
     /** 额外复制一份到公共下载目录 MAREA/，用户能从文件管理器拿到。 */
+    /** 用户选的文件：复制进 App 目录（最多 8MB），文本类顺带导出到 Download/MAREA。 */
+    fun importUserFile(context: Context, uri: Uri, name: String, mime: String): ChatFileAttachment? {
+        val maxBytes = 8 * 1024 * 1024
+        val bytes = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val buf = java.io.ByteArrayOutputStream()
+                val data = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val read = stream.read(data)
+                    if (read < 0) break
+                    total += read
+                    if (total > maxBytes) return null
+                    buf.write(data, 0, read)
+                }
+                buf.toByteArray()
+            }
+        }.getOrNull() ?: return null
+        val dir = File(context.filesDir, "chat_files").apply { mkdirs() }
+        val safe = sanitizeName(name)
+        val local = File(dir, System.currentTimeMillis().toString() + "_" + safe)
+        runCatching { local.writeBytes(bytes) }
+        if (isTextMime(mime)) runCatching { exportToDownloads(context, safe, mime, String(bytes, Charsets.UTF_8)) }
+        return ChatFileAttachment(safe, local.absolutePath, mime, bytes.size.toLong())
+    }
     private fun exportToDownloads(context: Context, name: String, mime: String, content: String) {
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
