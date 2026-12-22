@@ -274,7 +274,7 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
             text = { Text("此操作会删除本机保存的全部聊天消息，无法恢复。", color = MgMuted) },
             confirmButton = {
                 TextButton(onClick = {
-                    prefs.edit().putString("messages", "[]").apply()
+                    MareaChatRuntime.clear(context)
                     showClearConfirm = false
                     onBack()
                 }) { Text("清空记录", color = MgInk) }
