@@ -65,7 +65,7 @@ data class MareaTestResult(val message: String, val workingBaseUrl: String?)
 
 data class MareaChatResult(val content: String, val reasoning: String?, val usageNote: String?)
 
-data class MareaApiMessage(val fromUser: Boolean, val text: String, val imageUri: String? = null)
+data class MareaApiMessage(val fromUser: Boolean, val text: String, val imageUris: List<String> = emptyList())
 
 object MareaApi {
     private const val PREFS = "marea_gpt_chat"
@@ -250,7 +250,7 @@ object MareaApi {
         shouldStop: () -> Boolean = { false },
         onDelta: (content: String, reasoning: String) -> Unit
     ): MareaChatResult = withContext(Dispatchers.IO) {
-        val hasImage = history.any { it.fromUser && !it.imageUri.isNullOrBlank() }
+        val hasImage = history.any { it.fromUser && it.imageUris.any { u -> u.isNotBlank() } }
         fun bodyFor(allowImages: Boolean): JSONObject {
             val messages = JSONArray()
             if (systemPrompt.isNotBlank()) {
@@ -363,29 +363,38 @@ object MareaApi {
 
     private fun appendHistoryMessage(messages: JSONArray, context: Context, cfg: MareaApiConfig, message: MareaApiMessage, allowImages: Boolean = true) {
         val role = if (message.fromUser) "user" else "assistant"
-        val imageUri = message.imageUri
-        if (!message.fromUser || imageUri.isNullOrBlank()) {
+        val uris = if (message.fromUser) message.imageUris.filter { it.isNotBlank() } else emptyList()
+        if (uris.isEmpty()) {
             messages.put(JSONObject().put("role", role).put("content", message.text))
             return
         }
         if (!allowImages) {
             val note = "[图片（这一次接口没能带上图片，若看不到图请直接告诉我）]"
-            messages.put(JSONObject().put("role", role).put("content", (message.text.ifBlank { "请看这张图片" }) + "\n" + note))
-            return
-        }
-        val dataUrl = runCatching { imageDataUrl(context, imageUri) }.getOrNull()
-        if (dataUrl == null) {
-            messages.put(JSONObject().put("role", role).put("content", (message.text.ifBlank { "请看这张图片" }) + "\n[图片读取失败]"))
+            messages.put(JSONObject().put("role", role).put("content", (message.text.ifBlank { "请看这张图片" }) + "
+" + note))
             return
         }
         val parts = JSONArray()
         val promptText = if (message.text.isBlank() || message.text == "[图片]") {
-            "（这条消息附了一张图片，图已经传给你了）请直接看图回应。"
+            "（这条消息附了 " + uris.size + " 张图片，图已经传给你了）请直接看图回应。"
         } else {
-            message.text + "\n（这条消息附了一张图片，图已经传给你了）"
+            message.text + "
+（这条消息附了 " + uris.size + " 张图片，图已经传给你了）"
         }
         parts.put(JSONObject().put("type", "text").put("text", promptText))
-        parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", dataUrl).put("detail", "auto")))
+        var attached = 0
+        uris.forEach { uri ->
+            val dataUrl = runCatching { imageDataUrl(context, uri) }.getOrNull()
+            if (dataUrl != null) {
+                attached++
+                parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", dataUrl).put("detail", "auto")))
+            }
+        }
+        if (attached == 0) {
+            messages.put(JSONObject().put("role", role).put("content", promptText + "
+[图片读取失败]"))
+            return
+        }
         messages.put(JSONObject().put("role", role).put("content", parts))
     }
     private fun usageLine(usage: JSONObject?, ms: Long): String {
