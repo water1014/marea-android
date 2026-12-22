@@ -212,18 +212,21 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         val webSearchOn = preferences.getBoolean("chat_web_search", true)
         scope.launch {
             try {
+                var streamFinished = false
                 var sysPrompt = baseSystem
                 var finalContent = ""
                 var finalReasoning: String? = null
                 var finalUsage: String? = null
                 var round = 0
                 while (true) {
+                    streamFinished = false
                     val result = withContext(Dispatchers.IO) {
                         MareaApi.stream(cfg, sysPrompt, history, context) { content, reasoning ->
                             handler.post {
+                                if (streamFinished) return@post
                                 val i = messages.indexOfFirst { it.id == placeholderId }
                                 if (i >= 0) {
-                                    val visible = if (content.contains("[SEARCH]")) "" else content
+                                    val visible = MareaChatArtifacts.stripForDisplay(content)
                                     messages[i] = messages[i].copy(
                                         text = visible,
                                         reasoning = reasoning.takeIf { it.isNotBlank() }
@@ -232,6 +235,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                             }
                         }
                     }
+                    streamFinished = true
                     val parsed = MareaChatArtifacts.parse(result.content)
                     if (parsed.searchQuery != null && webSearchOn && round < 2) {
                         round++
@@ -463,19 +467,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             }
             Spacer(Modifier.height(10.dp))
             if (showEmoji) {
-                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                    MareaEmojiList.chunked(8).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            row.forEach { emoji ->
-                                Text(
-                                    emoji,
-                                    fontSize = 23.sp,
-                                    modifier = Modifier.clip(CircleShape).clickable { draft += emoji }.padding(5.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+                MareaEmojiPanel(onPick = { draft += it }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlassRound(Icons.Outlined.Add, "发送文件") { filePicker.launch(arrayOf("*/*")) }
