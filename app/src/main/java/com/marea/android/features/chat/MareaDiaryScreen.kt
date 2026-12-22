@@ -1,4 +1,10 @@
 package com.marea.android.features.chat
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 
 import android.content.Context
 import android.content.Intent
@@ -24,6 +30,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -61,6 +68,7 @@ private val DiaryLine = Color(0x33858A90)
 
 data class MareaDiaryMedia(val id: String, val uri: String, val name: String, val mimeType: String)
 data class MareaDiaryEntry(val id: String, val title: String, val body: String, val tag: String, val at: Long, val media: List<MareaDiaryMedia> = emptyList())
+data class DiaryNote(val id: String, val author: String, val text: String, val at: Long)
 
 object MareaDiaryStore {
     private const val PREFS = "marea_diary"
@@ -134,6 +142,43 @@ object MareaDiaryStore {
         if (saved.contains(id)) saved.remove(id) else saved.add(id)
         persistMarks(context)
     }
+    val notesMap = mutableStateMapOf<String, List<DiaryNote>>()
+    private var notesLoaded = false
+    fun loadNotes(context: Context) {
+        if (notesLoaded) return
+        notesLoaded = true
+        runCatching {
+            val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("notes_map", "{}") ?: "{}"
+            val root = JSONObject(raw)
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val arr = root.optJSONArray(key) ?: continue
+                val list = mutableListOf<DiaryNote>()
+                for (i in 0 until arr.length()) {
+                    val n = arr.optJSONObject(i) ?: continue
+                    list.add(DiaryNote(n.optString("id").ifBlank { UUID.randomUUID().toString() }, n.optString("author").ifBlank { "我" }, n.optString("text"), n.optLong("at", System.currentTimeMillis())))
+                }
+                if (list.isNotEmpty()) notesMap[key] = list
+            }
+        }
+    }
+    private fun persistNotes(context: Context) {
+        val root = JSONObject()
+        notesMap.forEach { (key, list) ->
+            val arr = JSONArray()
+            list.forEach { n -> arr.put(JSONObject().put("id", n.id).put("author", n.author).put("text", n.text).put("at", n.at)) }
+            root.put(key, arr)
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("notes_map", root.toString()).apply()
+    }
+    fun notesOf(id: String): List<DiaryNote> = notesMap[id] ?: emptyList()
+    fun addNote(context: Context, entryId: String, author: String, text: String) {
+        if (text.isBlank()) return
+        val list = notesOf(entryId) + DiaryNote(UUID.randomUUID().toString(), author, text.trim(), System.currentTimeMillis())
+        notesMap[entryId] = list
+        persistNotes(context)
+    }
 }
 
 @Composable
@@ -149,6 +194,8 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
     var selectedMedia by remember { mutableStateOf<MareaDiaryMedia?>(null) }
     var mediaReturnPage by remember { mutableStateOf("list") }
     LaunchedEffect(Unit) { MareaDiaryStore.loadMarks(context) }
+    LaunchedEffect(Unit) { MareaDiaryStore.loadNotes(context) }
+    var noteFor by remember { mutableStateOf<MareaDiaryEntry?>(null) }
     val liked = MareaDiaryStore.liked
     val saved = MareaDiaryStore.saved
     val all = MareaDiaryStore.entries
@@ -225,6 +272,7 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
                             onOpen = { selectedEntry = entry; page = "read" },
                             onLike = { MareaDiaryStore.toggleLiked(context, entry.id) },
                             onSave = { MareaDiaryStore.toggleSaved(context, entry.id) },
+                            onNote = { noteFor = entry },
                             onEdit = { editing = entry; selectedEntry = entry; page = "edit" },
                             onMediaOpen = { mediaReturnPage = page; selectedMedia = it; page = "media" }
                         )
@@ -266,8 +314,11 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
                 MareaDiaryStore.remove(context, target.id); editing = null; selectedEntry = null; page = "list"
             } })
     } else if (page == "media" && selectedMedia != null) {
-        DiaryImageViewer(selectedMedia!!, onBack = { page = mediaReturnPage })
+        val target = selectedMedia!!
+        val owner = all.firstOrNull { e -> e.media.any { it.id == target.id } } ?: selectedEntry
+        DiaryImageViewer(target, candidates = owner?.media ?: listOf(target), onBack = { page = mediaReturnPage })
     }
+    noteFor?.let { entry -> DiaryNoteDialog(entry, onDismiss = { noteFor = null }) }
 }
 
 @Composable
@@ -279,6 +330,7 @@ private fun DiaryFeedCard(
     onOpen: () -> Unit,
     onLike: () -> Unit,
     onSave: () -> Unit,
+    onNote: () -> Unit,
     onEdit: () -> Unit,
     onMediaOpen: (MareaDiaryMedia) -> Unit
 ) {
@@ -323,6 +375,11 @@ private fun DiaryFeedCard(
             Box(Modifier.width(1.dp).height(25.dp).background(Color(0xFFE8E8E8)))
             Box(Modifier.weight(1f).fillMaxHeight().clickable(onClick = onSave), contentAlignment = Alignment.Center) {
                 Text(if (isSaved) "▣ 已收藏" else "⚐ 收藏", color = if (isSaved) DiaryInk else Color(0xFFAAAAAA), fontSize = 13.sp)
+            }
+            Box(Modifier.width(1.dp).height(25.dp).background(Color(0xFFE8E8E8)))
+            Box(Modifier.weight(1f).fillMaxHeight().clickable(onClick = onNote), contentAlignment = Alignment.Center) {
+                val count = MareaDiaryStore.notesOf(entry.id).size
+                Text(if (count > 0) "✉ 小纸条 $count" else "✉ 小纸条", color = Color(0xFFAAAAAA), fontSize = 13.sp)
             }
             Box(Modifier.width(1.dp).height(25.dp).background(Color(0xFFE8E8E8)))
             Box(Modifier.weight(1f).fillMaxHeight().clickable(onClick = onEdit), contentAlignment = Alignment.Center) {
@@ -433,76 +490,99 @@ private fun DiaryEditorScreen(initial: MareaDiaryEntry?, onBack: () -> Unit,
 
 
 @Composable
-private fun DiaryImageViewer(media: MareaDiaryMedia, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val isVideo = media.mimeType.startsWith("video/")
-    var videoView by remember(media.uri) { mutableStateOf<VideoView?>(null) }
-    DisposableEffect(media.uri) { onDispose { videoView?.stopPlayback() } }
+private fun DiaryImageViewer(media: MareaDiaryMedia, candidates: List<MareaDiaryMedia>, onBack: () -> Unit) {
+    val list = candidates.ifEmpty { listOf(media) }
+    val start = list.indexOfFirst { it.id == media.id }.coerceAtLeast(0)
+    val pager = rememberPagerState(initialPage = start) { list.size }
+    val zoomed = remember { mutableStateOf(false) }
+    var chrome by remember { mutableStateOf(true) }
     BackHandler(onBack = onBack)
-    var scale by remember(media.uri) { mutableFloatStateOf(1f) }
-    var offsetX by remember(media.uri) { mutableFloatStateOf(0f) }
-    var offsetY by remember(media.uri) { mutableFloatStateOf(0f) }
-    val gestureState = rememberTransformableState { zoomChange, panChange, _ ->
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), userScrollEnabled = !zoomed.value) { pageIndex ->
+            val item = list.getOrNull(pageIndex) ?: return@HorizontalPager
+            DiaryMediaPage(item, onZoom = { zoomed.value = it }, onTap = { chrome = !chrome })
+        }
+        if (chrome) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(Color(0x33FFFFFF)).clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center
+                ) { Text("‹", color = Color.White, fontSize = 24.sp) }
+                Spacer(Modifier.weight(1f))
+                Text("${pager.currentPage + 1} / ${list.size}", color = Color.White, fontSize = 13.sp)
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.size(36.dp))
+            }
+        }
+    }
+}
+@Composable
+private fun DiaryMediaPage(item: MareaDiaryMedia, onZoom: (Boolean) -> Unit, onTap: () -> Unit) {
+    val context = LocalContext.current
+    val isVideo = item.mimeType.startsWith("video/")
+    if (isVideo) {
+        var videoView by remember(item.uri) { mutableStateOf<VideoView?>(null) }
+        DisposableEffect(item.uri) { onDispose { videoView?.stopPlayback() } }
+        AndroidView(
+            factory = { ctx ->
+                VideoView(ctx).apply {
+                    videoView = this
+                    setVideoURI(Uri.parse(item.uri))
+                    setMediaController(MediaController(ctx))
+                    setOnPreparedListener { player -> player.isLooping = false; start() }
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+        return
+    }
+    var scale by remember(item.uri) { mutableFloatStateOf(1f) }
+    var offsetX by remember(item.uri) { mutableFloatStateOf(0f) }
+    var offsetY by remember(item.uri) { mutableFloatStateOf(0f) }
+    LaunchedEffect(scale) { onZoom(scale > 1f) }
+    val gesture = rememberTransformableState { zoomChange, panChange, _ ->
         scale = (scale * zoomChange).coerceIn(1f, 5f)
         offsetX = if (scale > 1f) offsetX + panChange.x else 0f
         offsetY = if (scale > 1f) offsetY + panChange.y else 0f
     }
-    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, media.uri) {
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.uri) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                val uri = Uri.parse(media.uri)
+                val uri = Uri.parse(item.uri)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
                 val sample = maxOf(1, kotlin.math.ceil(maxOf(bounds.outWidth, bounds.outHeight) / 2400.0).toInt())
                 val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                context.contentResolver.openInputStream(uri)?.use {
-                    BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()
-                }
+                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
             }.getOrNull()
         }
     }
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", color = Color.White, fontSize = 32.sp, modifier = Modifier.clickable(onClick = onBack).padding(end = 20.dp))
-            Spacer(Modifier.weight(1f))
-            Text(if (isVideo) "视频" else if (scale > 1f) "双指缩放 · " + (scale * 100).toInt() + "%" else "照片", color = Color(0xFFBBBBBB), fontSize = 12.sp)
-            Spacer(Modifier.weight(1f))
-            Text("重置", color = Color(0xFFBBBBBB), fontSize = 12.sp, modifier = Modifier.clickable { scale = 1f; offsetX = 0f; offsetY = 0f })
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (isVideo) {
-                AndroidView(
-                    factory = { ctx ->
-                        VideoView(ctx).apply {
-                            videoView = this
-                            setVideoURI(Uri.parse(media.uri))
-                            setMediaController(MediaController(ctx))
-                            setOnPreparedListener { player -> player.isLooping = false; start() }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val img = bitmap
+        if (img != null) {
+            Image(
+                bitmap = img,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = scale; scaleY = scale; translationX = offsetX; translationY = offsetY
+                }.transformable(gesture).pointerInput(item.uri, scale) {
+                    detectTapGestures(
+                        onTap = { onTap() },
+                        onDoubleTap = {
+                            if (scale > 1f) { scale = 1f; offsetX = 0f; offsetY = 0f } else scale = 2.5f
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                )
-            } else if (bitmap != null) {
-                Image(bitmap = bitmap!!, contentDescription = null,
-                    modifier = Modifier.fillMaxWidth().graphicsLayer {
-                        scaleX = scale; scaleY = scale; translationX = offsetX; translationY = offsetY
-                    }.transformable(gestureState).pointerInput(media.uri) {
-                        detectTapGestures(onDoubleTap = {
-                            if (scale > 1f) {
-                                scale = 1f; offsetX = 0f; offsetY = 0f
-                            } else {
-                                scale = 2.5f
-                            }
-                        })
-                    }, contentScale = ContentScale.Fit)
-            } else {
-                Text("无法读取这张照片", color = Color(0xFFAAAAAA), fontSize = 13.sp)
-            }
+                    )
+                },
+                contentScale = ContentScale.Fit
+            )
+        } else {
+            Text("无法读取这个文件", color = Color(0xFFAAAAAA), fontSize = 13.sp)
         }
-        Spacer(Modifier.height(18.dp))
     }
 }
-
 @Composable
 private fun DiaryMediaGrid(
     media: List<MareaDiaryMedia>,
@@ -596,4 +676,60 @@ private fun DiaryMediaGrid(
             }
         }
     }
+}
+
+@Composable
+private fun DiaryNoteDialog(entry: MareaDiaryEntry, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val notes = MareaDiaryStore.notesOf(entry.id)
+    var text by remember { mutableStateOf("") }
+    var fromPartner by remember { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("小纸条 · #" + (MareaDiaryStore.entries.indexOfFirst { it.id == entry.id } + 1), color = DiaryInk, fontFamily = FontFamily.Serif) },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                if (notes.isEmpty()) {
+                    Text("还没有小纸条。写一句，贴在这篇日记下面。", color = DiaryMuted, fontSize = 12.sp)
+                } else {
+                    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                        notes.forEach { note ->
+                            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                                Text(note.author + " · " + SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(note.at)), color = DiaryMuted, fontSize = 10.sp)
+                                Text(note.text, color = DiaryInk, fontSize = 13.sp, lineHeight = 20.sp)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(false to "我", true to "对方").forEach { (key, label) ->
+                        val active = fromPartner == key
+                        Box(
+                            Modifier.padding(end = 6.dp).clip(RoundedCornerShape(9.dp))
+                                .background(if (active) DiaryInk else Color(0xFFF1F1F1)).clickable { fromPartner = key }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text(label, color = if (active) Color.White else DiaryInk, fontSize = 11.sp) }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    text, { text = it }, Modifier.fillMaxWidth(),
+                    placeholder = { Text("写一张小纸条…", fontSize = 13.sp) },
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (text.isNotBlank()) {
+                    val partnerName = context.getSharedPreferences("marea_profile", Context.MODE_PRIVATE).getString("right_name", "宋祁") ?: "宋祁"
+                    MareaDiaryStore.addNote(context, entry.id, if (fromPartner) partnerName else "我", text)
+                    text = ""
+                }
+            }) { Text("贴上", color = DiaryInk) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("关闭", color = DiaryMuted) } },
+        containerColor = Color.White
+    )
 }
