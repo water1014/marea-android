@@ -1,0 +1,168 @@
+package com.marea.android.features.chat
+import android.content.ContentValues
+import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+data class ChatFileAttachment(
+    val name: String,
+    val path: String,
+    val mime: String,
+    val size: Long
+)
+data class ChatLink(val url: String, val title: String, val desc: String)
+data class SearchHit(val title: String, val url: String, val snippet: String)
+/** 让“他”自己上网查：不依赖外部 key，直接抓搜索结果页，给模型当上下文。 */
+object MareaWebSearch {
+    fun search(query: String, limit: Int = 5): List<SearchHit> {
+        val q = URLEncoder.encode(query, "UTF-8")
+        val fromBing = runCatching { parseBing(get("https://cn.bing.com/search?q=$q&setlang=zh-Hans"), limit) }.getOrDefault(emptyList())
+        if (fromBing.isNotEmpty()) return fromBing
+        val fromDdg = runCatching { parseDdg(get("https://html.duckduckgo.com/html/?q=$q"), limit) }.getOrDefault(emptyList())
+        return fromDdg
+    }
+    private fun get(url: String): String {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12000
+            readTimeout = 15000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36")
+            setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.6")
+            setRequestProperty("Accept-Encoding", "identity")
+        }
+        conn.inputStream.use { return it.bufferedReader(Charsets.UTF_8).readText() }
+    }
+    private fun stripTags(raw: String): String =
+        raw.replace(Regex("<[^>]+>"), " ")
+            .replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
+            .replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
+            .replace(Regex("\\s+"), " ").trim()
+    private fun parseBing(html: String, limit: Int): List<SearchHit> {
+        val hits = mutableListOf<SearchHit>()
+        Regex("<li class=\"b_algo\"[\\s\\S]*?</li>").findAll(html).forEach { match ->
+            if (hits.size >= limit) return@forEach
+            val block = match.value
+            val href = Regex("href=\"(https?://[^\"]+)\"").find(block)?.groupValues?.get(1) ?: return@forEach
+            val title = Regex("<h2[^>]*>([\\s\\S]*?)</h2>").find(block)?.groupValues?.get(1)?.let { stripTags(it) }.orEmpty()
+            val snippet = Regex("<p[^>]*>([\\s\\S]*?)</p>").find(block)?.groupValues?.get(1)?.let { stripTags(it) }
+                ?: Regex("<div class=\"b_caption\"[^>]*>([\\s\\S]*?)</div>").find(block)?.groupValues?.get(1)?.let { stripTags(it) }.orEmpty()
+            if (title.isNotBlank()) hits.add(SearchHit(title, href, snippet.take(220)))
+        }
+        return hits
+    }
+    private fun parseDdg(html: String, limit: Int): List<SearchHit> {
+        val titles = Regex("class=\"result__a\"[^>]*href=\"([^\"]+)\"[^>]*>([\\s\\S]*?)</a>").findAll(html).map {
+            it.groupValues[1] to stripTags(it.groupValues[2])
+        }.toList()
+        val snippets = Regex("class=\"result__snippet\"[^>]*>([\\s\\S]*?)</a>").findAll(html).map { stripTags(it.groupValues[1]) }.toList()
+        return titles.take(limit).mapIndexed { i, (url, title) ->
+            SearchHit(title, url, snippets.getOrElse(i) { "" }.take(220))
+        }.filter { it.title.isNotBlank() }
+    }
+    fun formatForPrompt(hits: List<SearchHit>): String = hits.mapIndexed { i, hit ->
+        "${i + 1}. ${hit.title}\n   ${hit.url}\n   ${hit.snippet}"
+    }.joinToString("\n")
+}
+/** 解析“他”的回复里的 [SEARCH]/[FILE]/[LINK]、把文件真的写出来。 */
+object MareaChatArtifacts {
+    private val fileRegex = Regex("\\[FILE\\s+name=\"([^\"]+)\"(?:\\s+mime=\"([^\"]*)\")?\\]\\s*([\\s\\S]*?)\\s*\\[/FILE\\]")
+    private val linkRegex = Regex("\\[LINK\\s+url=\"([^\"]+)\"(?:\\s+title=\"([^\"]*)\")?(?:\\s+desc=\"([^\"]*)\")?\\s*\\]")
+    private val searchRegex = Regex("\\[SEARCH\\]\\s*([\\s\\S]*?)\\s*\\[/SEARCH\\]")
+    private val bareUrlRegex = Regex("https?://[^\\s\"'<>）)\\]]+")
+    data class ParsedFile(val name: String, val mime: String, val content: String)
+    data class Parsed(
+        val text: String,
+        val files: List<ParsedFile>,
+        val links: List<ChatLink>,
+        val searchQuery: String?
+    )
+    fun parse(raw: String): Parsed {
+        var text = raw
+        val files = mutableListOf<ParsedFile>()
+        fileRegex.findAll(text).forEach { m ->
+            val name = m.groupValues[1].trim().ifBlank { "file.txt" }
+            val mime = m.groupValues[2].trim().ifBlank { mimeOf(name) }
+            files.add(ParsedFile(sanitizeName(name), mime, m.groupValues[3].trim('\n')))
+        }
+        text = text.replace(fileRegex, "").trim()
+        val links = mutableListOf<ChatLink>()
+        linkRegex.findAll(text).forEach { m ->
+            val url = m.groupValues[1].trim()
+            if (url.isNotBlank()) {
+                links.add(ChatLink(url, m.groupValues[2].trim().ifBlank { hostOf(url) }, m.groupValues[3].trim()))
+            }
+        }
+        text = text.replace(linkRegex, "").trim()
+        val searchQuery = searchRegex.find(text)?.groupValues?.get(1)?.trim()
+        text = text.replace(searchRegex, "").trim()
+        bareUrlRegex.findAll(text).forEach { m ->
+            val url = m.value.trimEnd('.', ',', '。', '，', ')', '）')
+            if (links.none { it.url == url }) links.add(ChatLink(url, hostOf(url), ""))
+        }
+        text = text.replace(Regex("\\n{3,}"), "\n\n").trim()
+        return Parsed(text, files, links, searchQuery?.takeIf { it.isNotBlank() })
+    }
+    fun mimeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+        "md", "markdown" -> "text/markdown"
+        "txt" -> "text/plain"
+        "svg" -> "image/svg+xml"
+        "html", "htm" -> "text/html"
+        "json" -> "application/json"
+        "csv" -> "text/csv"
+        "xml" -> "text/xml"
+        "js" -> "text/javascript"
+        "kt", "java", "py", "css" -> "text/plain"
+        "png" -> "image/png"
+        "jpg", "jpeg" -> "image/jpeg"
+        "pdf" -> "application/pdf"
+        else -> "application/octet-stream"
+    }
+    fun sanitizeName(name: String): String = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(80).ifBlank { "file.txt" }
+    private fun hostOf(url: String): String = runCatching { URL(url).host.removePrefix("www.") }.getOrDefault(url)
+    fun saveFiles(context: Context, files: List<ParsedFile>): List<ChatFileAttachment> {
+        val dir = File(context.filesDir, "chat_files").apply { mkdirs() }
+        val stamp = System.currentTimeMillis()
+        return files.mapIndexed { index, file ->
+            val safeName = sanitizeName(file.name)
+            val local = File(dir, "${stamp}_${index}_$safeName")
+            runCatching { local.writeText(file.content, Charsets.UTF_8) }
+            exportToDownloads(context, safeName, file.mime, file.content)
+            ChatFileAttachment(safeName, local.absolutePath, file.mime, local.length().takeIf { it > 0 } ?: file.content.toByteArray().size.toLong())
+        }
+    }
+    /** 额外复制一份到公共下载目录 MAREA/，用户能从文件管理器拿到。 */
+    private fun exportToDownloads(context: Context, name: String, mime: String, content: String) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(MediaStore.Downloads.MIME_TYPE, mime)
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MAREA")
+                }
+                val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+                context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+            } else {
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "MAREA").apply { mkdirs() }
+                File(dir, name).writeText(content, Charsets.UTF_8)
+            }
+        }
+    }
+    fun readText(path: String, limit: Int = 200_000): String = runCatching {
+        File(path).readText(Charsets.UTF_8).take(limit)
+    }.getOrDefault("")
+    fun humanSize(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
+        else -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1024.0 / 1024.0)
+    }
+    fun extLabel(name: String): String = name.substringAfterLast('.', "").uppercase().ifBlank { "FILE" }
+    fun isWebMime(mime: String, name: String): Boolean =
+        mime.contains("svg") || mime.contains("html") || name.endsWith(".svg", true) || name.endsWith(".html", true)
+    fun isTextMime(mime: String): Boolean =
+        mime.startsWith("text/") || mime.contains("json") || mime.contains("xml") || mime.contains("javascript") || mime == "application/octet-stream"
+}
