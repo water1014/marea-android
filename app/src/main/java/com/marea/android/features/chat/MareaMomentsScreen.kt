@@ -137,6 +137,7 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
     var commentDraft by remember { mutableStateOf("") }
     var commentAuthorPartner by remember { mutableStateOf(false) }
     var aiWriting by remember { mutableStateOf(false) }
+    var lastAiWriteAt by remember { mutableStateOf(0L) }
     var aiHint by remember { mutableStateOf("") }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
@@ -159,6 +160,11 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
             Spacer(Modifier.weight(1f))
             TextButton(onClick = {
                 if (aiWriting) return@TextButton
+                val nowMs = System.currentTimeMillis()
+                if (nowMs - lastAiWriteAt < 30000L) {
+                    aiHint = "刚写过一条，过 " + ((30000L - (nowMs - lastAiWriteAt)) / 1000 + 1) + " 秒再让他写。"
+                    return@TextButton
+                }
                 val cfg = MareaApi.load(context)
                 if (!cfg.isReady) {
                     aiHint = "先在模型页接好 API，他才能自己写。"
@@ -169,14 +175,17 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
                 scope.launch {
                     try {
                         val recent = all.take(3).joinToString(" / ") { it.text.take(30) }
-                        val prompt = MareaApi.systemPrompt(context) +
+                        val prompt = MareaApi.systemPromptWithMemory(context) +
                             "\n\n你现在要在双人空间里发一条动态。只输出正文：1 到 3 句中文口语，像你自己在说话，不要引号、不要解释、不要标题、不要表情符号。"
                         val ask = "写一条此刻的动态。" + if (recent.isNotBlank()) "最近发生的事：$recent" else ""
                         val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             MareaApi.stream(cfg, prompt, listOf(MareaApiMessage(true, ask)), context) { _, _ -> }
                         }
                         val text = result.content.trim().trim('"')
-                        if (text.isNotBlank()) MareaMomentsStore.publish(context, text, null, "partner")
+                        if (text.isNotBlank()) {
+                            MareaMomentsStore.publish(context, text, null, "partner")
+                            lastAiWriteAt = System.currentTimeMillis()
+                        }
                         else aiHint = "他没写出内容，再点一次。"
                     } catch (error: Exception) {
                         aiHint = "写失败了：" + (error.message ?: "网络问题")
