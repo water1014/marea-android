@@ -64,6 +64,8 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Icon
@@ -292,39 +294,47 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             }
         }
     }
-    var pendingImage by remember { mutableStateOf<String?>(null) }
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            pendingImage = uri.toString()
-        }
-    }
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            val name = queryFileName(context, uri) ?: ("文件_" + System.currentTimeMillis())
-            val mime = context.contentResolver.getType(uri) ?: MareaChatArtifacts.mimeOf(name)
-            val att = MareaChatArtifacts.importUserFile(context, uri, name, mime)
-            if (att == null) {
-                messages.add(ChatMessage(UUID.randomUUID().toString(), "这个文件读不到，或者超过 8MB。", false, isError = true))
+    var pendingImages by remember { mutableStateOf(listOf<String>()) }
+    var pendingFiles by remember { mutableStateOf(listOf<ChatFileAttachment>()) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            val added = mutableListOf<String>()
+            var failed = 0
+            uris.forEach { uri ->
+                val saved = runCatching { MareaChatArtifacts.saveUserImage(context, uri) }.getOrNull()
+                if (saved != null) added.add(saved) else failed++
+            }
+            if (added.isNotEmpty()) pendingImages = pendingImages + added
+            if (failed > 0) {
+                messages.add(ChatMessage(UUID.randomUUID().toString(), "有 " + failed + " 张图片读不到，已跳过。", false, isError = true))
                 saveMessages()
-            } else {
-                messages.add(ChatMessage(UUID.randomUUID().toString(), "", true, attachments = listOf(att)))
-                saveMessages()
-                if (!isSending) requestReply()
             }
         }
     }
-    LaunchedEffect(pendingImage) {
-        val uri = pendingImage ?: return@LaunchedEffect
-        pendingImage = null
-        if (isSending) return@LaunchedEffect
-        messages.add(ChatMessage(UUID.randomUUID().toString(), "", true, imageUri = uri))
-        saveMessages()
-        requestReply()
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            val added = mutableListOf<ChatFileAttachment>()
+            var failed = 0
+            uris.forEach { uri ->
+                val name = queryFileName(context, uri) ?: ("文件_" + System.currentTimeMillis())
+                val mime = context.contentResolver.getType(uri) ?: MareaChatArtifacts.mimeOf(name)
+                val att = MareaChatArtifacts.importUserFile(context, uri, name, mime)
+                if (att != null) added.add(att) else failed++
+            }
+            if (added.isNotEmpty()) pendingFiles = pendingFiles + added
+            if (failed > 0) {
+                messages.add(ChatMessage(UUID.randomUUID().toString(), "有 " + failed + " 个文件读不到，或者超过 8MB，已跳过。", false, isError = true))
+                saveMessages()
+            }
+        }
     }
+    fun hasPending(): Boolean = pendingImages.isNotEmpty() || pendingFiles.isNotEmpty()
     fun sendMessage() {
+        if (isSending) return
         val prompt = draft.trim()
-        if (prompt.isEmpty() || isSending) return
+        val imgs = pendingImages
+        val files = pendingFiles
+        if (prompt.isEmpty() && imgs.isEmpty() && files.isEmpty()) return
         val cfg = MareaApi.load(context)
         if (!cfg.isReady) {
             onOpenSettings()
@@ -337,12 +347,33 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             }
             editingId = null
         }
-        messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true))
+        val now = System.currentTimeMillis()
+        if (imgs.isNotEmpty()) {
+            imgs.forEachIndexed { index, uri ->
+                messages.add(
+                    ChatMessage(
+                        UUID.randomUUID().toString(),
+                        if (index == 0 && files.isEmpty()) prompt else "",
+                        true,
+                        at = now + index,
+                        imageUri = uri
+                    )
+                )
+            }
+            if (files.isNotEmpty()) {
+                messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true, at = now + imgs.size, attachments = files))
+            }
+        } else if (files.isNotEmpty()) {
+            messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true, at = now, attachments = files))
+        } else {
+            messages.add(ChatMessage(UUID.randomUUID().toString(), prompt, true, at = now))
+        }
         saveMessages()
         draft = ""
+        pendingImages = emptyList()
+        pendingFiles = emptyList()
         requestReply()
     }
-
     fun regenerateFrom(message: ChatMessage) {
         if (isSending || message.fromUser) return
         val selectedIndex = messages.indexOfFirst { it.id == message.id }
@@ -441,6 +472,38 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 )
                 .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)
         ) {
+            if (pendingImages.isNotEmpty() || pendingFiles.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    pendingImages.forEach { uri ->
+                        PendingImageChip(uri) { pendingImages = pendingImages.filter { it != uri } }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    pendingFiles.forEach { att ->
+                        Row(
+                            Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x14000000)).padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                att.name.take(14) + if (att.name.length > 14) "…" else "",
+                                fontSize = 12.sp,
+                                color = Color(0xFF3C3C3C),
+                                maxLines = 1
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = "移除",
+                                tint = Color(0xFF7A7A7A),
+                                modifier = Modifier.size(14.dp).clickable { pendingFiles = pendingFiles.filter { it.path != att.path } }
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                }
+            }
             Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp)) {
                 if (draft.isEmpty()) {
                     Text(
@@ -462,7 +525,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     ),
                     maxLines = 6,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { if (!isSending && draft.isNotBlank()) sendMessage() })
+                    keyboardActions = KeyboardActions(onSend = { if (!isSending && (draft.isNotBlank() || hasPending())) sendMessage() })
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -470,7 +533,11 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 MareaEmojiPanel(
                     onPick = { draft += it },
                     onPickSticker = { path ->
-                        if (!isSending) pendingImage = Uri.fromFile(java.io.File(path)).toString()
+                        if (!isSending) {
+                            messages.add(ChatMessage(UUID.randomUUID().toString(), "", true, imageUri = Uri.fromFile(java.io.File(path)).toString()))
+                            saveMessages()
+                            requestReply()
+                        }
                         showEmoji = false
                     },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
@@ -481,7 +548,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 Spacer(Modifier.width(8.dp))
                 GlassRound(Icons.Outlined.Mood, "表情") { showEmoji = !showEmoji }
                 Spacer(Modifier.width(8.dp))
-                GlassRound(Icons.Outlined.Photo, "发送图片") { imagePicker.launch(arrayOf("image/*")) }
+                GlassRound(Icons.Outlined.Photo, "发送图片") { imagePicker.launch("image/*") }
                 Spacer(Modifier.weight(1f))
                 Surface(shape = RoundedCornerShape(14.dp), color = Color(0x12000000), modifier = Modifier.clickable { showModelPicker = true }) {
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -495,7 +562,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 }
                 Spacer(Modifier.width(8.dp))
                 GlassRound(if (isSending) Icons.Outlined.MoreHoriz else Icons.Outlined.Send, "发送") {
-                    if (!isSending && draft.isNotBlank()) sendMessage()
+                    if (!isSending && (draft.isNotBlank() || hasPending())) sendMessage()
                 }
             }
         }
@@ -1229,4 +1296,33 @@ private fun MareaModelPickerDialog(current: String, onDismiss: () -> Unit, onPic
         confirmButton = { TextButton(onClick = onDismiss) { Text("关闭", color = Color(0xFF8C8C8C)) } },
         containerColor = Color.White
     )
+}
+
+@Composable
+private fun PendingImageChip(uri: String, onRemove: () -> Unit) {
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+    }
+    Box(Modifier.size(54.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFEFEFEF))) {
+        val bmp = bitmap
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        }
+        Box(
+            Modifier.align(Alignment.TopEnd).size(18.dp).clip(CircleShape).background(Color(0xB3000000)).clickable { onRemove() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Outlined.Close, contentDescription = "移除", tint = Color.White, modifier = Modifier.size(11.dp))
+        }
+    }
 }
