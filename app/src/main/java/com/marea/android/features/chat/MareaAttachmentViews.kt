@@ -127,7 +127,8 @@ fun MareaAttachmentViewer(att: ChatFileAttachment, onDismiss: () -> Unit) {
                             WebView(ctx).apply {
                                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                                 setBackgroundColor(android.graphics.Color.WHITE)
-                                settings.javaScriptEnabled = false
+                                settings.javaScriptEnabled = att.name.endsWith(".html", true) || att.mime.contains("html")
+                                settings.domStorageEnabled = true
                                 settings.useWideViewPort = true
                                 settings.loadWithOverviewMode = true
                             }
