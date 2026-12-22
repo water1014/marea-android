@@ -1,4 +1,9 @@
 package com.marea.android.features.chat
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import com.kyant.backdrop.effects.lens
@@ -141,6 +146,9 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var viewerImage by remember { mutableStateOf<String?>(null) }
     var viewingAttachment by remember { mutableStateOf<ChatFileAttachment?>(null) }
+    var showEmoji by remember { mutableStateOf(false) }
+    var showModelPicker by remember { mutableStateOf(false) }
+    var modelTick by remember { mutableStateOf(0) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var isSending by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -183,7 +191,15 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             .takeLast(cfg.contextLimit.coerceIn(2, 200))
             .map { msg ->
                 val extra = buildString {
-                    if (msg.attachments.isNotEmpty()) append("\n（随消息发了文件：" + msg.attachments.joinToString("、") { it.name } + "）")
+                    if (msg.attachments.isNotEmpty()) {
+                        append("\n（随消息发了文件：" + msg.attachments.joinToString("、") { it.name } + "）")
+                        msg.attachments.forEach { att ->
+                            if (MareaChatArtifacts.isTextMime(att.mime)) {
+                                val text = MareaChatArtifacts.readText(att.path, 1500).trim()
+                                if (text.isNotEmpty()) append("\n【" + att.name + " 内容】\n" + text)
+                            }
+                        }
+                    }
                     if (msg.links.isNotEmpty()) append("\n（链接：" + msg.links.joinToString("、") { it.url } + "）")
                 }
                 val body = msg.text.ifBlank { if (msg.imageUri != null) "[图片]" else msg.text }
@@ -277,6 +293,21 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             pendingImage = uri.toString()
+        }
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            val name = queryFileName(context, uri) ?: ("文件_" + System.currentTimeMillis())
+            val mime = context.contentResolver.getType(uri) ?: MareaChatArtifacts.mimeOf(name)
+            val att = MareaChatArtifacts.importUserFile(context, uri, name, mime)
+            if (att == null) {
+                messages.add(ChatMessage(UUID.randomUUID().toString(), "这个文件读不到，或者超过 8MB。", false, isError = true))
+                saveMessages()
+            } else {
+                messages.add(ChatMessage(UUID.randomUUID().toString(), "", true, attachments = listOf(att)))
+                saveMessages()
+                if (!isSending) requestReply()
+            }
         }
     }
     LaunchedEffect(pendingImage) {
@@ -431,20 +462,37 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                 )
             }
             Spacer(Modifier.height(10.dp))
+            if (showEmoji) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    MareaEmojiList.chunked(8).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            row.forEach { emoji ->
+                                Text(
+                                    emoji,
+                                    fontSize = 23.sp,
+                                    modifier = Modifier.clip(CircleShape).clickable { draft += emoji }.padding(5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GlassRound(Icons.Outlined.Add, "添加") { onOpenChatManagement() }
+                GlassRound(Icons.Outlined.Add, "发送文件") { filePicker.launch(arrayOf("*/*")) }
                 Spacer(Modifier.width(8.dp))
-                GlassRound(Icons.Outlined.Mood, "表情") { draft += "😊" }
+                GlassRound(Icons.Outlined.Mood, "表情") { showEmoji = !showEmoji }
                 Spacer(Modifier.width(8.dp))
                 GlassRound(Icons.Outlined.Photo, "发送图片") { imagePicker.launch(arrayOf("image/*")) }
                 Spacer(Modifier.weight(1f))
-                Surface(shape = RoundedCornerShape(14.dp), color = Color(0x12000000)) {
-                    Text(
-                        MareaApi.load(context).model.ifBlank { "未配置模型" },
-                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        fontSize = 11.sp,
-                        color = Color(0xFF5F5D57)
-                    )
+                Surface(shape = RoundedCornerShape(14.dp), color = Color(0x12000000), modifier = Modifier.clickable { showModelPicker = true }) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            remember(modelTick) { MareaApi.load(context).model }.ifBlank { "选模型" },
+                            fontSize = 11.sp,
+                            color = Color(0xFF5F5D57)
+                        )
+                        Text(" ▾", fontSize = 9.sp, color = Color(0xFF8C8C8C))
+                    }
                 }
                 Spacer(Modifier.width(8.dp))
                 GlassRound(if (isSending) Icons.Outlined.MoreHoriz else Icons.Outlined.Send, "发送") {
@@ -455,7 +503,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
         Box(
             Modifier.align(Alignment.TopCenter).statusBarsPadding().fillMaxWidth()
         ) {
-        val modelLabel = remember {
+        val modelLabel = remember(modelTick) {
             runCatching { MareaApi.load(context).model }.getOrDefault("")
         }.ifBlank { "未配置模型" }
         val lastUsage = messages.lastOrNull { !it.fromUser && !it.usage.isNullOrBlank() }?.usage.orEmpty()
@@ -524,6 +572,15 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     }
     viewingAttachment?.let { att ->
         MareaAttachmentViewer(att) { viewingAttachment = null }
+    }
+    if (showModelPicker) {
+        val currentModel = MareaApi.load(context).model
+        MareaModelPickerDialog(currentModel, onDismiss = { showModelPicker = false }) { picked ->
+            val cfg = MareaApi.load(context)
+            MareaApi.save(context, cfg.copy(model = picked))
+            modelTick++
+            showModelPicker = false
+        }
     }
 
     selectedMessage?.let { message ->
@@ -947,35 +1004,75 @@ private fun ChatWallpaper(uriString: String?) {
 /** 像 QQ/微信那样把长回复拆成几句几个气泡；短句、代码块、含标签的原文不拆。 */
 private fun splitReplyText(text: String): List<String> {
     val trimmed = text.trim()
-    if (trimmed.length < 40) return listOf(trimmed)
+    if (trimmed.isEmpty() || trimmed.length < 8) return listOf(trimmed)
     if (trimmed.contains("```") || trimmed.contains('<')) return listOf(trimmed)
-    val raw = mutableListOf<String>()
-    fun flush(buffer: StringBuilder) {
-        val piece = buffer.toString().trim()
-        if (piece.isNotEmpty()) raw.add(piece)
+    val lines = trimmed.lines()
+    if (lines.any { line ->
+            val t = line.trim()
+            t.startsWith("- ") || t.startsWith("* ") || t.startsWith("#") || Regex("^\\d+[.、)]").containsMatchIn(t)
+        }) return listOf(trimmed)
+    val chunks = mutableListOf<String>()
+    var carry = ""
+    val buffer = StringBuilder()
+    val enders = "。！？!?"
+    val closers = "」”』）)】"
+    fun flush() {
+        var piece = buffer.toString().trim()
         buffer.clear()
-    }
-    trimmed.split(10.toChar()).forEach { line ->
-        val clean = line.trim()
-        if (clean.isEmpty()) return@forEach
-        val buffer = StringBuilder()
-        clean.forEach { char ->
-            buffer.append(char)
-            if (char in "。！？!?") flush(buffer)
+        if (piece.isEmpty()) return
+        if (piece.none { it.isLetterOrDigit() }) {
+            carry += piece
+            return
         }
-        flush(buffer)
+        piece = (carry + piece).trim()
+        carry = ""
+        if (piece.isNotEmpty()) chunks.add(piece)
     }
-    val merged = mutableListOf<String>()
-    raw.forEach { piece ->
-        val meaningful = piece.count { it.isLetterOrDigit() }
-        if (merged.isNotEmpty() && (meaningful < 2 || piece.length < 4)) {
-            merged[merged.lastIndex] = merged.last() + piece
-        } else {
-            merged.add(piece)
+    var i = 0
+    while (i < trimmed.length) {
+        val c = trimmed[i]
+        if (c == '\n' || c == '\r') {
+            flush()
+            i++
+            continue
         }
+        buffer.append(c)
+        if (c in enders) {
+            var j = i + 1
+            while (j < trimmed.length && (trimmed[j] in enders || trimmed[j] in closers)) {
+                buffer.append(trimmed[j])
+                j++
+            }
+            flush()
+            i = j
+            continue
+        }
+        i++
     }
-    return merged.filter { it.any { c -> c.isLetterOrDigit() } }.ifEmpty { listOf(trimmed) }
+    flush()
+    if (carry.isNotEmpty()) {
+        if (chunks.isNotEmpty()) chunks[chunks.lastIndex] = chunks.last() + carry else chunks.add(carry)
+    }
+    val cleaned = chunks.filter { it.any { ch -> ch.isLetterOrDigit() } }
+    return if (cleaned.size <= 1) listOf(trimmed) else cleaned
 }
+
+private val MareaEmojiList = listOf(
+    "😀","😄","😁","😆","😊","😋","😎","😍","🥰","😘","😗","😙","🙂","🤗","🤭","🤔",
+    "😐","😑","😶","😏","😒","🙄","😬","😮","😲","🥺","😢","😭","😤","😠","😡","🤯",
+    "😳","🥵","🥶","😱","😨","😰","😥","😓","🤤","😴","🤢","🤮","🤧","🥴","😵","🤐",
+    "🥳","😕","😟","🙁","😣","😖","😫","😩","🥱","😈","👿","💀","💩","🤡","👻","🎃",
+    "🙌","👏","🙏","🤝","👍","👎","👌","✌️","🤞","💪","❤️","🧡","💛","💚","💙","💜",
+    "🖤","🤍","💔","💕","💞","✨","🌟","🔥","🎉","🎈","🍀","🌸","🌹","🌙","☀️","☔"
+)
+
+private fun queryFileName(context: android.content.Context, uri: Uri): String? = runCatching {
+    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    }
+}.getOrNull()
+
+private fun openMareaLinkPlaceholder() {}
 
 private fun dayKeyOf(at: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(at))
 
@@ -1079,4 +1176,58 @@ private fun ChatImageViewer(uri: String, onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun MareaModelPickerDialog(current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val context = LocalContext.current
+    var models by remember { mutableStateOf<List<String>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var manual by remember { mutableStateOf(current) }
+    LaunchedEffect(Unit) {
+        val cfg = MareaApi.load(context)
+        val result = runCatching { MareaApi.listModels(cfg) }
+        models = result.getOrDefault(emptyList())
+        error = result.exceptionOrNull()?.message ?: ""
+        loading = false
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("换模型", color = Color(0xFF1A1A1A), fontFamily = MareaSerif) },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
+                if (loading) {
+                    Text("正在拉取模型列表…", color = Color(0xFF8C8C8C), fontSize = 12.sp)
+                } else if (models.isEmpty()) {
+                    Text(
+                        if (error.isBlank()) "没拉到模型列表，可以手动填名字。" else "拉取失败：" + error.take(90),
+                        color = Color(0xFF8C8C8C), fontSize = 11.sp
+                    )
+                } else {
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        models.forEach { id ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable { onPick(id) }.padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(id, color = Color(0xFF1A1A1A), fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (id == current) Text("当前", color = Color(0xFF8C8C8C), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    manual, { manual = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("手动输入模型名") }, shape = RoundedCornerShape(10.dp)
+                )
+                TextButton(onClick = { if (manual.isNotBlank()) onPick(manual.trim()) }) {
+                    Text("用这个名字", color = Color(0xFF1A1A1A))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭", color = Color(0xFF8C8C8C)) } },
+        containerColor = Color.White
+    )
 }
