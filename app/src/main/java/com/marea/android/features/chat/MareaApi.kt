@@ -370,16 +370,14 @@ object MareaApi {
         }
         if (!allowImages) {
             val note = "[图片（这一次接口没能带上图片，若看不到图请直接告诉我）]"
-            messages.put(JSONObject().put("role", role).put("content", (message.text.ifBlank { "请看这张图片" }) + "
-" + note))
+            messages.put(JSONObject().put("role", role).put("content", (message.text.ifBlank { "请看这张图片" }) + "\n" + note))
             return
         }
         val parts = JSONArray()
         val promptText = if (message.text.isBlank() || message.text == "[图片]") {
             "（这条消息附了 " + uris.size + " 张图片，图已经传给你了）请直接看图回应。"
         } else {
-            message.text + "
-（这条消息附了 " + uris.size + " 张图片，图已经传给你了）"
+            message.text + "\n（这条消息附了 " + uris.size + " 张图片，图已经传给你了）"
         }
         parts.put(JSONObject().put("type", "text").put("text", promptText))
         var attached = 0
@@ -391,8 +389,7 @@ object MareaApi {
             }
         }
         if (attached == 0) {
-            messages.put(JSONObject().put("role", role).put("content", promptText + "
-[图片读取失败]"))
+            messages.put(JSONObject().put("role", role).put("content", promptText + "\n[图片读取失败]"))
             return
         }
         messages.put(JSONObject().put("role", role).put("content", parts))
