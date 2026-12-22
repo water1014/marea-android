@@ -445,7 +445,7 @@ private fun PhotoTimelineContent(
         }
     }
 }
-private fun <T> chunkedRows(list: List<T>, size: Int, rowItem: androidx.compose.foundation.lazy.LazyListScope.(List<T>) -> Unit) {
+private fun <T> androidx.compose.foundation.lazy.LazyListScope.chunkedRows(list: List<T>, size: Int, rowItem: (List<T>) -> Unit) {
     list.chunked(size).forEach { row -> rowItem(row) }
 }
 @Composable
