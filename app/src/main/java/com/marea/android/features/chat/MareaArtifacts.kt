@@ -82,31 +82,50 @@ object MareaChatArtifacts {
         val links: List<ChatLink>,
         val searchQuery: String?
     )
+    private fun attrsOf(raw: String): Map<String, String> =
+        Regex("([A-Za-z_]+)\\s*=\\s*\"([^\"]*)\"").findAll(raw).associate { it.groupValues[1].lowercase() to it.groupValues[2] }
     fun parse(raw: String): Parsed {
         var text = raw
         val files = mutableListOf<ParsedFile>()
-        fileRegex.findAll(text).forEach { m ->
-            val name = m.groupValues[1].trim().ifBlank { "file.txt" }
-            val mime = m.groupValues[2].trim().ifBlank { mimeOf(name) }
-            files.add(ParsedFile(sanitizeName(name), mime, m.groupValues[3].trim('\n')))
-        }
-        text = text.replace(fileRegex, "").trim()
+        val fileBlock = Regex("\\[FILE\\b([^\\]]*)\\]([\\s\\S]*?)\\[/FILE\\]")
+        text = fileBlock.replace(text) { m ->
+            val attrs = attrsOf(m.groupValues[1])
+            val name = attrs["name"]?.trim().orEmpty().ifBlank { "file.txt" }
+            val mime = attrs["mime"]?.trim().orEmpty().ifBlank { mimeOf(name) }
+            files.add(ParsedFile(sanitizeName(name), mime, m.groupValues[2].trim('\n', '\r')))
+            ""
+        }.trim()
         val links = mutableListOf<ChatLink>()
-        linkRegex.findAll(text).forEach { m ->
-            val url = m.groupValues[1].trim()
+        val linkTag = Regex("\\[LINK\\b([\\s\\S]*?)\\]")
+        text = linkTag.replace(text) { m ->
+            val attrs = attrsOf(m.groupValues[1])
+            val url = attrs["url"]?.trim().orEmpty()
             if (url.isNotBlank()) {
-                links.add(ChatLink(url, m.groupValues[2].trim().ifBlank { hostOf(url) }, m.groupValues[3].trim()))
+                links.add(ChatLink(url, attrs["title"]?.trim().orEmpty().ifBlank { hostOf(url) }, attrs["desc"]?.trim().orEmpty()))
             }
-        }
-        text = text.replace(linkRegex, "").trim()
+            ""
+        }.trim()
         val searchQuery = searchRegex.find(text)?.groupValues?.get(1)?.trim()
         text = text.replace(searchRegex, "").trim()
+        text = text.replace(Regex("\\[(?:LINK|FILE|SEARCH)\\b[^\\]]*$"), "").trim()
         bareUrlRegex.findAll(text).forEach { m ->
             val url = m.value.trimEnd('.', ',', '。', '，', ')', '）')
             if (links.none { it.url == url }) links.add(ChatLink(url, hostOf(url), ""))
         }
         text = text.replace(Regex("\\n{3,}"), "\n\n").trim()
         return Parsed(text, files, links, searchQuery?.takeIf { it.isNotBlank() })
+    }
+    /** 流式输出时先把标记隐藏掉，避免 [LINK]/[FILE] 原文闪在气泡里。 */
+    fun stripForDisplay(raw: String): String {
+        var t = raw
+        t = t.replace(Regex("\\[FILE\\b[^\\]]*\\][\\s\\S]*?\\[/FILE\\]"), "")
+        t = t.replace(Regex("\\[SEARCH\\][\\s\\S]*?\\[/SEARCH\\]"), "")
+        t = t.replace(Regex("\\[LINK\\b[\\s\\S]*?\\]"), "")
+        listOf("[LINK", "[FILE", "[SEARCH").forEach { tag ->
+            val idx = t.indexOf(tag)
+            if (idx >= 0) t = t.substring(0, idx)
+        }
+        return t.trimEnd()
     }
     fun mimeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
         "md", "markdown" -> "text/markdown"
