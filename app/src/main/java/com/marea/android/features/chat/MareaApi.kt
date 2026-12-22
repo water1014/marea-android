@@ -247,6 +247,7 @@ object MareaApi {
         systemPrompt: String,
         history: List<MareaApiMessage>,
         context: Context,
+        shouldStop: () -> Boolean = { false },
         onDelta: (content: String, reasoning: String) -> Unit
     ): MareaChatResult = withContext(Dispatchers.IO) {
         val hasImage = history.any { it.fromUser && !it.imageUri.isNullOrBlank() }
@@ -268,12 +269,14 @@ object MareaApi {
         var allowImages = true
         var attempt = 0
         while (true) {
+            if (shouldStop()) throw java.util.concurrent.CancellationException("用户已停止")
             attempt++
             val started = System.currentTimeMillis()
             val c = connect(cfg, cfg.endpoint("/chat/completions"), "POST")
             try {
                 c.doOutput = true
                 c.outputStream.use { it.write(bodyFor(allowImages).toString().toByteArray(Charsets.UTF_8)) }
+                if (shouldStop()) throw java.util.concurrent.CancellationException("用户已停止")
                 val code = c.responseCode
                 if (code !in 200..299) {
                     val errText = readBody(code, c.errorStream)
@@ -302,6 +305,7 @@ object MareaApi {
                 var usageNote: String? = null
                 c.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                     while (true) {
+                        if (shouldStop()) throw java.util.concurrent.CancellationException("用户已停止")
                         val line = reader.readLine() ?: break
                         val trimmed = line.trim()
                         if (!trimmed.startsWith("data:")) continue
@@ -324,6 +328,7 @@ object MareaApi {
                 val finalReasoning = reasoning.toString().trim().takeIf { it.isNotBlank() }
                 return@withContext MareaChatResult(finalContent, finalReasoning, usageNote ?: ((System.currentTimeMillis() - started).toString() + "ms"))
             } catch (err: Exception) {
+                if (err is java.util.concurrent.CancellationException) throw err
                 if (allowImages && hasImage && attempt == 1) {
                     allowImages = false
                     continue
