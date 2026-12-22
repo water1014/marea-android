@@ -568,7 +568,7 @@ private fun DiaryMediaPage(item: MareaDiaryMedia, onZoom: (Boolean) -> Unit, onT
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     scaleX = scale; scaleY = scale; translationX = offsetX; translationY = offsetY
-                }.transformable(gesture).pointerInput(item.uri, scale) {
+                }.then(if (scale > 1f) Modifier.transformable(gesture) else Modifier).pointerInput(item.uri, scale) {
                     detectTapGestures(
                         onTap = { onTap() },
                         onDoubleTap = {
