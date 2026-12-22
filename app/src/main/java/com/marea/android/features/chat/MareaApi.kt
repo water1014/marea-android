@@ -248,70 +248,91 @@ object MareaApi {
         context: Context,
         onDelta: (content: String, reasoning: String) -> Unit
     ): MareaChatResult = withContext(Dispatchers.IO) {
-        val started = System.currentTimeMillis()
-        val messages = JSONArray()
-        if (systemPrompt.isNotBlank()) {
-            messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
-        }
-        history.forEach { message -> appendHistoryMessage(messages, context, cfg, message) }
-        val body = JSONObject()
-            .put("model", cfg.model)
-            .put("messages", messages)
-            .put("stream", true)
-            .put("temperature", cfg.temperature.toDouble())
-        if (cfg.maxTokens > 0) body.put("max_tokens", cfg.maxTokens)
-        val c = connect(cfg, cfg.endpoint("/chat/completions"), "POST")
-        try {
-            c.doOutput = true
-            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = c.responseCode
-            if (code !in 200..299) throw IllegalStateException(errorOf(code, readBody(code, c.errorStream)))
-            val contentType = c.contentType.orEmpty()
-            if (!contentType.contains("event-stream")) {
-                val text = readBody(code, c.inputStream)
-                val root = JSONObject(text)
-                val payload = root.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
-                val content = payload?.optString("content")?.trim().orEmpty()
-                val reasoning = payload?.optString("reasoning_content")
-                    ?.ifBlank { payload.optString("reasoning") }
-                    ?.trim()
-                    ?.takeIf { it.isNotBlank() }
-                if (content.isBlank()) throw IllegalStateException("模型返回内容为空")
-                onDelta(content, reasoning.orEmpty())
-                return@withContext MareaChatResult(content, reasoning, usageLine(root.optJSONObject("usage"), System.currentTimeMillis() - started))
+        val hasImage = history.any { it.fromUser && !it.imageUri.isNullOrBlank() }
+        fun bodyFor(allowImages: Boolean): JSONObject {
+            val messages = JSONArray()
+            if (systemPrompt.isNotBlank()) {
+                messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
             }
-            val content = StringBuilder()
-            val reasoning = StringBuilder()
-            var usageNote: String? = null
-            c.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                while (true) {
-                    val line = reader.readLine() ?: break
-                    val trimmed = line.trim()
-                    if (!trimmed.startsWith("data:")) continue
-                    val data = trimmed.removePrefix("data:").trim()
-                    if (data == "[DONE]") break
-                    val chunk = runCatching { JSONObject(data) }.getOrNull() ?: continue
-                    chunk.optJSONObject("usage")?.let { usageNote = usageLine(it, System.currentTimeMillis() - started) }
-                    val choice = chunk.optJSONArray("choices")?.optJSONObject(0)
-                    val delta = choice?.optJSONObject("delta") ?: choice?.optJSONObject("message")
-                    val dc = delta?.optString("content").orEmpty()
-                    val dr = delta?.optString("reasoning_content").orEmpty()
-                        .ifBlank { delta?.optString("reasoning").orEmpty() }
-                    if (dc.isNotEmpty()) content.append(dc)
-                    if (dr.isNotEmpty()) reasoning.append(dr)
-                    if (dc.isNotEmpty() || dr.isNotEmpty()) onDelta(content.toString(), reasoning.toString())
+            history.forEach { message -> appendHistoryMessage(messages, context, cfg, message, allowImages) }
+            val b = JSONObject()
+                .put("model", cfg.model)
+                .put("messages", messages)
+                .put("stream", true)
+                .put("temperature", cfg.temperature.toDouble())
+            if (cfg.maxTokens > 0) b.put("max_tokens", cfg.maxTokens)
+            return b
+        }
+        var allowImages = true
+        var attempt = 0
+        while (true) {
+            attempt++
+            val started = System.currentTimeMillis()
+            val c = connect(cfg, cfg.endpoint("/chat/completions"), "POST")
+            try {
+                c.doOutput = true
+                c.outputStream.use { it.write(bodyFor(allowImages).toString().toByteArray(Charsets.UTF_8)) }
+                val code = c.responseCode
+                if (code !in 200..299) {
+                    val errText = readBody(code, c.errorStream)
+                    if (allowImages && hasImage && attempt == 1) {
+                        allowImages = false
+                        continue
+                    }
+                    throw IllegalStateException(errorOf(code, errText))
                 }
+                val contentType = c.contentType.orEmpty()
+                if (!contentType.contains("event-stream")) {
+                    val text = readBody(code, c.inputStream)
+                    val root = JSONObject(text)
+                    val payload = root.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+                    val content = payload?.optString("content")?.trim().orEmpty()
+                    val reasoning = payload?.optString("reasoning_content")
+                        ?.ifBlank { payload.optString("reasoning") }
+                        ?.trim()
+                        ?.takeIf { it.isNotBlank() }
+                    if (content.isBlank()) throw IllegalStateException("模型返回内容为空")
+                    onDelta(content, reasoning.orEmpty())
+                    return@withContext MareaChatResult(content, reasoning, usageLine(root.optJSONObject("usage"), System.currentTimeMillis() - started))
+                }
+                val content = StringBuilder()
+                val reasoning = StringBuilder()
+                var usageNote: String? = null
+                c.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        val trimmed = line.trim()
+                        if (!trimmed.startsWith("data:")) continue
+                        val data = trimmed.removePrefix("data:").trim()
+                        if (data == "[DONE]") break
+                        val chunk = runCatching { JSONObject(data) }.getOrNull() ?: continue
+                        chunk.optJSONObject("usage")?.let { usageNote = usageLine(it, System.currentTimeMillis() - started) }
+                        val choice = chunk.optJSONArray("choices")?.optJSONObject(0)
+                        val delta = choice?.optJSONObject("delta") ?: choice?.optJSONObject("message")
+                        val dc = delta?.optString("content").orEmpty()
+                        val dr = delta?.optString("reasoning_content").orEmpty()
+                            .ifBlank { delta?.optString("reasoning").orEmpty() }
+                        if (dc.isNotEmpty()) content.append(dc)
+                        if (dr.isNotEmpty()) reasoning.append(dr)
+                        if (dc.isNotEmpty() || dr.isNotEmpty()) onDelta(content.toString(), reasoning.toString())
+                    }
+                }
+                val finalContent = content.toString().trim()
+                if (finalContent.isBlank()) throw IllegalStateException("模型返回内容为空")
+                val finalReasoning = reasoning.toString().trim().takeIf { it.isNotBlank() }
+                return@withContext MareaChatResult(finalContent, finalReasoning, usageNote ?: ((System.currentTimeMillis() - started).toString() + "ms"))
+            } catch (err: Exception) {
+                if (allowImages && hasImage && attempt == 1) {
+                    allowImages = false
+                    continue
+                }
+                throw err
+            } finally {
+                c.disconnect()
             }
-            val finalContent = content.toString().trim()
-            if (finalContent.isBlank()) throw IllegalStateException("模型返回内容为空")
-            val finalReasoning = reasoning.toString().trim().takeIf { it.isNotBlank() }
-            MareaChatResult(finalContent, finalReasoning, usageNote ?: ((System.currentTimeMillis() - started).toString() + "ms"))
-        } finally {
-            c.disconnect()
         }
+        throw IllegalStateException("请求失败")
     }
-
-
     private fun imageDataUrl(context: Context, uriString: String): String {
         val uri = Uri.parse(uriString)
         val resolver = context.contentResolver
@@ -333,24 +354,28 @@ object MareaApi {
         } finally { bitmap.recycle() }
     }
 
-    private fun appendHistoryMessage(messages: JSONArray, context: Context, cfg: MareaApiConfig, message: MareaApiMessage) {
+    private fun appendHistoryMessage(messages: JSONArray, context: Context, cfg: MareaApiConfig, message: MareaApiMessage, allowImages: Boolean = true) {
         val role = if (message.fromUser) "user" else "assistant"
         val imageUri = message.imageUri
         if (!message.fromUser || imageUri.isNullOrBlank()) {
             messages.put(JSONObject().put("role", role).put("content", message.text))
             return
         }
-        if (cfg.provider == MareaProvider.OPENCODE) {
-            val note = "[图片未传入模型：OpenCode Go 当前 Chat Completions 接口不接受标准 image_url 图片块。请改用支持视觉输入的 DeepSeek deepseek-flash 或其他视觉模型。]"
-            messages.put(JSONObject().put("role", role).put("content", (message.text.ifBlank { "请查看我发送的图片。" }) + "\n" + note))
+        if (!allowImages) {
+            val note = "[图片（这一次接口没能带上图片，若看不到图请直接告诉我）]"
+            messages.put(JSONObject().put("role", role).put("content", (message.text.ifBlank { "请看这张图片" }) + "\n" + note))
+            return
+        }
+        val dataUrl = runCatching { imageDataUrl(context, imageUri) }.getOrNull()
+        if (dataUrl == null) {
+            messages.put(JSONObject().put("role", role).put("content", (message.text.ifBlank { "请看这张图片" }) + "\n[图片读取失败]"))
             return
         }
         val parts = JSONArray()
-        parts.put(JSONObject().put("type", "text").put("text", message.text.ifBlank { "请查看这张图片并描述你看到的内容。" }))
-        parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", imageDataUrl(context, imageUri)).put("detail", "auto")))
+        parts.put(JSONObject().put("type", "text").put("text", message.text.ifBlank { "请仔细看看这张图片，说出你看到了什么。" }))
+        parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", dataUrl).put("detail", "auto")))
         messages.put(JSONObject().put("role", role).put("content", parts))
     }
-
     private fun usageLine(usage: JSONObject?, ms: Long): String {
         val prompt = usage?.optInt("prompt_tokens", 0) ?: 0
         val done = usage?.optInt("completion_tokens", 0) ?: 0
