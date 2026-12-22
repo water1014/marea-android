@@ -199,6 +199,27 @@ object MareaChatArtifacts {
     }
     /** 额外复制一份到公共下载目录 MAREA/，用户能从文件管理器拿到。 */
     /** 用户选的文件：复制进 App 目录（最多 8MB），文本类顺带导出到 Download/MAREA。 */
+    /** 把用户选中的图片缩放压缩后拷进 App 私有目录，避免相册 URI 权限过期导致后面读不到图。 */
+    fun saveUserImage(context: Context, uri: Uri): String? {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching { context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) } }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > 1600) sample *= 2
+        val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+        val bmp = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+        }.getOrNull() ?: return null
+        val out = java.io.ByteArrayOutputStream()
+        val ok = runCatching { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out) }.getOrDefault(false)
+        bmp.recycle()
+        if (!ok) return null
+        val dir = File(context.filesDir, "chat_images").apply { mkdirs() }
+        val file = File(dir, "img_" + System.currentTimeMillis() + "_" + (100 + (Math.random() * 900).toInt()) + ".jpg")
+        val wrote = runCatching { file.writeBytes(out.toByteArray()); true }.getOrDefault(false)
+        if (!wrote) return null
+        return Uri.fromFile(file).toString()
+    }
     fun importUserFile(context: Context, uri: Uri, name: String, mime: String): ChatFileAttachment? {
         val maxBytes = 8 * 1024 * 1024
         val bytes = runCatching {
