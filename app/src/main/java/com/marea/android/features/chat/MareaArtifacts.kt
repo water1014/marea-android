@@ -6,6 +6,9 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -105,6 +108,20 @@ object MareaChatArtifacts {
             }
             ""
         }.trim()
+        // 代码块（```html / ```svg / ```md ...）也自动变成真文件，不靠提示词
+        val fenceSource = text
+        text = Regex("```([A-Za-z0-9_+-]*)[ \\t]*\\r?\\n([\\s\\S]*?)```").replace(text) { m ->
+            val code = m.groupValues[2].trim('\n', '\r')
+            val ext = extForCodeBlock(m.groupValues[1], code)
+            if (ext == null || code.isBlank()) return@replace m.value
+            val beforeStart = maxOf(0, m.range.first - 200)
+            val before = fenceSource.substring(beforeStart, maxOf(beforeStart, m.range.first))
+            val guessed = Regex("[A-Za-z0-9_\\-\\u4e00-\\u9fa5]+\\." + ext).find(before)?.value
+            val stamp = SimpleDateFormat("MMdd_HHmm", Locale.US).format(Date())
+            val fileName = sanitizeName(guessed ?: ("文件_" + stamp + "." + ext))
+            files.add(ParsedFile(fileName, mimeOf(fileName), code))
+            ""
+        }.trim()
         val searchQuery = searchRegex.find(text)?.groupValues?.get(1)?.trim()
         text = text.replace(searchRegex, "").trim()
         text = text.replace(Regex("\\[(?:LINK|FILE|SEARCH)\\b[^\\]]*$"), "").trim()
@@ -126,6 +143,31 @@ object MareaChatArtifacts {
             if (idx >= 0) t = t.substring(0, idx)
         }
         return t.trimEnd()
+    }
+    private fun extForCodeBlock(lang: String, code: String): String? {
+        val byLang = when (lang.lowercase()) {
+            "html", "htm" -> "html"
+            "svg" -> "svg"
+            "md", "markdown" -> "md"
+            "json" -> "json"
+            "css" -> "css"
+            "js", "javascript" -> "js"
+            "python", "py" -> "py"
+            "kotlin", "kt" -> "kt"
+            "java" -> "java"
+            "xml" -> "xml"
+            "csv" -> "csv"
+            "txt", "text", "plaintext" -> "txt"
+            else -> null
+        }
+        if (byLang != null) return byLang
+        val head = code.trimStart().take(200).lowercase()
+        return when {
+            head.startsWith("<!doctype") || head.contains("<html") || head.contains("<body") -> "html"
+            head.startsWith("<svg") -> "svg"
+            head.startsWith("{") || head.startsWith("[") -> "json"
+            else -> null
+        }
     }
     fun mimeOf(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
         "md", "markdown" -> "text/markdown"
