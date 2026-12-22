@@ -1,4 +1,10 @@
 package com.marea.android.features.chat
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.rememberPagerState
@@ -569,25 +575,16 @@ private fun MomentPhotoViewer(uris: List<String>, startUri: String, onDismiss: (
     val start = uris.indexOfFirst { it == startUri }.coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = start) { uris.size }
     var chrome by remember { mutableStateOf(true) }
+    var zoomed by remember { mutableStateOf(false) }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { pageIndex ->
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { pageIndex ->
                 val uri = uris.getOrNull(pageIndex)
                 if (uri != null) {
-                    val bitmap = rememberBitmap(context, uri)
-                    Box(Modifier.fillMaxSize().clickable { chrome = !chrome }, contentAlignment = Alignment.Center) {
-                        if (bitmap != null) {
-                            Image(
-                                bitmap.asImageBitmap(),
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxWidth(),
-                                contentScale = ContentScale.Fit
-                            )
-                        }
-                    }
+                    MomentZoomPage(uri, onTap = { chrome = !chrome }, onZoom = { zoomed = it })
                 }
             }
             if (chrome) {
@@ -600,11 +597,42 @@ private fun MomentPhotoViewer(uris: List<String>, startUri: String, onDismiss: (
                         contentAlignment = Alignment.Center
                     ) { Text("‹", color = Color.White, fontSize = 24.sp) }
                     Spacer(Modifier.weight(1f))
-                    Text("${pager.currentPage + 1} / ${uris.size}", color = Color.White, fontSize = 13.sp)
+                    if (uris.size > 1) Text("${pager.currentPage + 1} / ${uris.size}", color = Color.White, fontSize = 13.sp)
                     Spacer(Modifier.weight(1f))
                     Spacer(Modifier.size(36.dp))
                 }
             }
+        }
+    }
+}
+@Composable
+private fun MomentZoomPage(uri: String, onTap: () -> Unit, onZoom: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val bitmap = rememberBitmap(context, uri)
+    var scale by remember(uri) { mutableFloatStateOf(1f) }
+    var offsetX by remember(uri) { mutableFloatStateOf(0f) }
+    var offsetY by remember(uri) { mutableFloatStateOf(0f) }
+    LaunchedEffect(scale) { onZoom(scale > 1f) }
+    val gesture = rememberTransformableState { zoomChange, panChange, _ ->
+        scale = (scale * zoomChange).coerceIn(1f, 5f)
+        offsetX = if (scale > 1f) offsetX + panChange.x else 0f
+        offsetY = if (scale > 1f) offsetY + panChange.y else 0f
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (bitmap != null) {
+            Image(
+                bitmap.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = scale; scaleY = scale; translationX = offsetX; translationY = offsetY
+                }.then(if (scale > 1f) Modifier.transformable(gesture) else Modifier).pointerInput(uri, scale) {
+                    detectTapGestures(
+                        onTap = { onTap() },
+                        onDoubleTap = { if (scale > 1f) { scale = 1f; offsetX = 0f; offsetY = 0f } else scale = 2.5f }
+                    )
+                },
+                contentScale = ContentScale.Fit
+            )
         }
     }
 }
