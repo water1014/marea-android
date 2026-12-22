@@ -165,9 +165,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             onOpenSettings()
             return
         }
-        val basePrompt = MareaApi.systemPrompt(context)
-        val memoryDigest = MareaMemoryStore.digest()
-        val systemPrompt = if (memoryDigest.isBlank()) basePrompt else basePrompt + "\n\n" + memoryDigest
+        val systemPrompt = MareaApi.systemPromptWithMemory(context)
         val history = messages.filter { !it.isError }
             .takeLast(cfg.contextLimit.coerceIn(2, 200))
             .map { MareaApiMessage(it.fromUser, it.text, it.imageUri) }
