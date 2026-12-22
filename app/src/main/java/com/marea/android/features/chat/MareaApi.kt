@@ -69,6 +69,7 @@ data class MareaApiMessage(val fromUser: Boolean, val text: String, val imageUri
 
 object MareaApi {
     private const val PREFS = "marea_gpt_chat"
+    private const val IMAGE_SEEN_NOTE = "\n\n【看图】对话里用户发来的图片都已经附在对应消息里，你能直接看到图里的内容。请直接根据看到的画面回应；绝对不要回答「图片是空的 / 图没过来 / 我看不到图片」。历史中若出现过这类说法，那是旧版本没把图传上去时留下的，现在已经修好，不再成立。"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -252,7 +253,8 @@ object MareaApi {
         fun bodyFor(allowImages: Boolean): JSONObject {
             val messages = JSONArray()
             if (systemPrompt.isNotBlank()) {
-                messages.put(JSONObject().put("role", "system").put("content", systemPrompt))
+                val sysText = if (hasImage) systemPrompt + IMAGE_SEEN_NOTE else systemPrompt
+                messages.put(JSONObject().put("role", "system").put("content", sysText))
             }
             history.forEach { message -> appendHistoryMessage(messages, context, cfg, message, allowImages) }
             val b = JSONObject()
@@ -372,7 +374,12 @@ object MareaApi {
             return
         }
         val parts = JSONArray()
-        parts.put(JSONObject().put("type", "text").put("text", message.text.ifBlank { "请仔细看看这张图片，说出你看到了什么。" }))
+        val promptText = if (message.text.isBlank() || message.text == "[图片]") {
+            "（这条消息附了一张图片，图已经传给你了）请直接看图回应。"
+        } else {
+            message.text + "\n（这条消息附了一张图片，图已经传给你了）"
+        }
+        parts.put(JSONObject().put("type", "text").put("text", promptText))
         parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", dataUrl).put("detail", "auto")))
         messages.put(JSONObject().put("role", role).put("content", parts))
     }
