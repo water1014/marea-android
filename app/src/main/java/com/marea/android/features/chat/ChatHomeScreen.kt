@@ -92,6 +92,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -139,11 +143,8 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             preferences.edit().putString("chat_wallpaper_uri", chatWallpaper).apply()
         }
     }
-    val messages = remember {
-        mutableStateListOf<ChatMessage>().apply {
-            addAll(readChatMessages(preferences.getString("messages", "[]") ?: "[]"))
-        }
-    }
+    MareaChatRuntime.ensureLoaded(context)
+    val messages = MareaChatRuntime.messages
     var draft by remember { mutableStateOf("") }
     var selectedMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var viewerImage by remember { mutableStateOf<String?>(null) }
@@ -152,7 +153,7 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     var showModelPicker by remember { mutableStateOf(false) }
     var modelTick by remember { mutableStateOf(0) }
     var editingId by remember { mutableStateOf<String?>(null) }
-    var isSending by remember { mutableStateOf(false) }
+    val isSending = MareaChatRuntime.isSending
     val listState = rememberLazyListState()
     val chatBackdrop = rememberLayerBackdrop()
     val bubbleBackdrop = rememberLayerBackdrop()
@@ -166,133 +167,11 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     }
 
     fun saveMessages() {
-        val array = JSONArray()
-        messages.forEach { msg ->
-            val files = JSONArray()
-            msg.attachments.forEach { a -> files.put(JSONObject().put("name", a.name).put("path", a.path).put("mime", a.mime).put("size", a.size)) }
-            val links = JSONArray()
-            msg.links.forEach { l -> links.put(JSONObject().put("url", l.url).put("title", l.title).put("desc", l.desc)) }
-            array.put(JSONObject().put("id", msg.id).put("text", msg.text).put("fromUser", msg.fromUser).put("at", msg.at).put("isError", msg.isError).put("reasoning", msg.reasoning ?: "").put("usage", msg.usage ?: "").put("imageUri", msg.imageUri ?: "").put("attachments", files).put("links", links))
-        }
-        preferences.edit().putString("messages", array.toString()).apply()
+        MareaChatRuntime.save(context)
     }
 
     fun requestReply() {
-        val cfg = MareaApi.load(context)
-        if (!cfg.isReady) {
-            isSending = false
-            onOpenSettings()
-            return
-        }
-        val abilities = "\n\n【你能做的事】\n" +
-            "- 需要联网查资料、看最新消息时，只输出 [SEARCH]搜索词[/SEARCH]，系统会替你联网查好，把结果交回来你再回答；不要假装已经查过。\n" +
-            "- 分享网页或出处用 [LINK url=\"https://...\" title=\"标题\" desc=\"一句说明\"]，系统会显示成链接卡片，点开就能看。\n" +
-            "- 要真的给我发文件（文档、图稿、清单、网页等），用 [FILE name=\"文件名.ext\" mime=\"类型\"]文件完整内容[/FILE]。系统会把内容真正写成文件存下来发给我，文件本身就是成品，不要再说“你可以复制保存”。\n"
-        val baseSystem = MareaApi.systemPromptWithMemory(context) + abilities
-        val history = messages.filter { !it.isError }
-            .takeLast(cfg.contextLimit.coerceIn(2, 200))
-            .map { msg ->
-                val extra = buildString {
-                    if (msg.attachments.isNotEmpty()) {
-                        append("\n（随消息发了文件：" + msg.attachments.joinToString("、") { it.name } + "）")
-                        msg.attachments.forEach { att ->
-                            if (MareaChatArtifacts.isTextMime(att.mime)) {
-                                val text = MareaChatArtifacts.readText(att.path, 1500).trim()
-                                if (text.isNotEmpty()) append("\n【" + att.name + " 内容】\n" + text)
-                            }
-                        }
-                    }
-                    if (msg.links.isNotEmpty()) append("\n（链接：" + msg.links.joinToString("、") { it.url } + "）")
-                }
-                val body = msg.text.ifBlank { if (msg.imageUri != null) "[图片]" else msg.text }
-                MareaApiMessage(msg.fromUser, body + extra, msg.imageUri)
-            }
-        val placeholderId = UUID.randomUUID().toString()
-        messages.add(ChatMessage(placeholderId, "", false))
-        isSending = true
-        val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        val webSearchOn = preferences.getBoolean("chat_web_search", true)
-        scope.launch {
-            try {
-                var streamFinished = false
-                var sysPrompt = baseSystem
-                var finalContent = ""
-                var finalReasoning: String? = null
-                var finalUsage: String? = null
-                var round = 0
-                while (true) {
-                    streamFinished = false
-                    val result = withContext(Dispatchers.IO) {
-                        MareaApi.stream(cfg, sysPrompt, history, context) { content, reasoning ->
-                            handler.post {
-                                if (streamFinished) return@post
-                                val i = messages.indexOfFirst { it.id == placeholderId }
-                                if (i >= 0) {
-                                    val visible = MareaChatArtifacts.stripForDisplay(content)
-                                    messages[i] = messages[i].copy(
-                                        text = visible,
-                                        reasoning = reasoning.takeIf { it.isNotBlank() }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    streamFinished = true
-                    val parsed = MareaChatArtifacts.parse(result.content)
-                    if (parsed.searchQuery != null && webSearchOn && round < 2) {
-                        round++
-                        val q = parsed.searchQuery
-                        handler.post {
-                            val i = messages.indexOfFirst { it.id == placeholderId }
-                            if (i >= 0) messages[i] = messages[i].copy(text = "正在联网查：" + q)
-                        }
-                        val hits = withContext(Dispatchers.IO) { MareaWebSearch.search(q) }
-                        val block = if (hits.isEmpty()) "（这次没搜到结果，直接回答或直说没查到，不要再输出 [SEARCH]）" else MareaWebSearch.formatForPrompt(hits)
-                        sysPrompt = baseSystem + "\n\n【系统已替你联网，搜索「" + q + "」的结果】\n" + block +
-                            "\n请据此直接回答；不要再输出 [SEARCH]；引用来源用 [LINK url=\"...\" title=\"...\"]。"
-                        continue
-                    }
-                    finalContent = result.content
-                    finalReasoning = result.reasoning
-                    finalUsage = result.usageNote
-                    break
-                }
-                val parsed = MareaChatArtifacts.parse(finalContent)
-                val attachments = if (parsed.files.isEmpty()) emptyList() else withContext(Dispatchers.IO) { MareaChatArtifacts.saveFiles(context, parsed.files) }
-                val i = messages.indexOfFirst { it.id == placeholderId }
-                if (i >= 0) {
-                    messages[i] = messages[i].copy(
-                        text = parsed.text,
-                        reasoning = finalReasoning,
-                        usage = finalUsage,
-                        attachments = attachments,
-                        links = parsed.links
-                    )
-                }
-                saveMessages()
-                if (preferences.getBoolean("chat_sound", true) && !preferences.getBoolean("chat_dnd", false)) {
-                    runCatching {
-                        val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
-                        android.media.RingtoneManager.getRingtone(context, uri)?.play()
-                    }
-                }
-            } catch (error: Exception) {
-                val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
-                val i = messages.indexOfFirst { it.id == placeholderId }
-                if (i >= 0) {
-                    val partial = messages[i].text
-                    messages[i] = messages[i].copy(
-                        text = if (partial.isBlank()) "请求失败：" + reason else partial + "\n\n[中断] " + reason,
-                        isError = true
-                    )
-                } else {
-                    messages.add(ChatMessage(UUID.randomUUID().toString(), "请求失败：" + reason, false, isError = true))
-                }
-                saveMessages()
-            } finally {
-                isSending = false
-            }
-        }
+        MareaChatRuntime.requestReply(context) { onOpenSettings() }
     }
     var pendingImages by remember { mutableStateOf(listOf<String>()) }
     var pendingFiles by remember { mutableStateOf(listOf<ChatFileAttachment>()) }
@@ -561,8 +440,12 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                GlassRound(if (isSending) Icons.Outlined.MoreHoriz else Icons.Outlined.Send, "发送") {
-                    if (!isSending && (draft.isNotBlank() || hasPending())) sendMessage()
+                if (isSending) {
+                    GlassRound(Icons.Outlined.Close, "停止回复") { MareaChatRuntime.interrupt(context) }
+                } else {
+                    GlassRound(Icons.Outlined.Send, "发送") {
+                        if (draft.isNotBlank() || hasPending()) sendMessage()
+                    }
                 }
             }
         }
@@ -1324,5 +1207,208 @@ private fun PendingImageChip(uri: String, onRemove: () -> Unit) {
         ) {
             Icon(Icons.Outlined.Close, contentDescription = "移除", tint = Color.White, modifier = Modifier.size(11.dp))
         }
+    }
+}
+
+
+/** 聊天请求的“常驻引擎”：回复跑在进程级作用域里，离开聊天页/切到其他页都不会停；只有用户点停止才会中断。 */
+internal object MareaChatRuntime {
+    val messages = mutableStateListOf<ChatMessage>()
+    var isSending by mutableStateOf(false)
+        private set
+    private var loaded = false
+    private var job: Job? = null
+    private var placeholderId: String? = null
+    private var stopFlag: java.util.concurrent.atomic.AtomicBoolean? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences("marea_gpt_chat", Context.MODE_PRIVATE)
+
+    fun ensureLoaded(context: Context) {
+        if (loaded) return
+        loaded = true
+        val raw = prefs(context).getString("messages", "[]") ?: "[]"
+        messages.addAll(readChatMessages(raw))
+    }
+
+    fun save(context: Context) {
+        val array = JSONArray()
+        messages.forEach { msg ->
+            val files = JSONArray()
+            msg.attachments.forEach { a -> files.put(JSONObject().put("name", a.name).put("path", a.path).put("mime", a.mime).put("size", a.size)) }
+            val links = JSONArray()
+            msg.links.forEach { l -> links.put(JSONObject().put("url", l.url).put("title", l.title).put("desc", l.desc)) }
+            array.put(JSONObject().put("id", msg.id).put("text", msg.text).put("fromUser", msg.fromUser).put("at", msg.at).put("isError", msg.isError).put("reasoning", msg.reasoning ?: "").put("usage", msg.usage ?: "").put("imageUri", msg.imageUri ?: "").put("attachments", files).put("links", links))
+        }
+        prefs(context).edit().putString("messages", array.toString()).apply()
+    }
+
+    fun requestReply(context: Context, onNotReady: () -> Unit) {
+        if (isSending) return
+        val cfg = MareaApi.load(context)
+        if (!cfg.isReady) {
+            isSending = false
+            onNotReady()
+            return
+        }
+        val appContext = context.applicationContext
+        val preferences = prefs(appContext)
+        val abilities = "\n\n【你能做的事】\n" +
+            "- 需要联网查资料、看最新消息时，只输出 [SEARCH]搜索词[/SEARCH]，系统会替你联网查好，把结果交回来你再回答；不要假装已经查过。\n" +
+            "- 分享网页或出处用 [LINK url=\"https://...\" title=\"标题\" desc=\"一句说明\"]，系统会显示成链接卡片，点开就能看。\n" +
+            "- 要真的给我发文件（文档、图稿、清单、网页等），用 [FILE name=\"文件名.ext\" mime=\"类型\"]文件完整内容[/FILE]。系统会把内容真正写成文件存下来发给我，文件本身就是成品，不要再说“你可以复制保存”。\n"
+        val baseSystem = MareaApi.systemPromptWithMemory(appContext) + abilities
+        val history = messages.filter { !it.isError }
+            .takeLast(cfg.contextLimit.coerceIn(2, 200))
+            .map { msg ->
+                val extra = buildString {
+                    if (msg.attachments.isNotEmpty()) {
+                        append("\n（随消息发了文件：" + msg.attachments.joinToString("、") { it.name } + "）")
+                        msg.attachments.forEach { att ->
+                            if (MareaChatArtifacts.isTextMime(att.mime)) {
+                                val text = MareaChatArtifacts.readText(att.path, 1500).trim()
+                                if (text.isNotEmpty()) append("\n【" + att.name + " 内容】\n" + text)
+                            }
+                        }
+                    }
+                    if (msg.links.isNotEmpty()) append("\n（链接：" + msg.links.joinToString("、") { it.url } + "）")
+                }
+                val body = msg.text.ifBlank { if (msg.imageUri != null) "[图片]" else msg.text }
+                MareaApiMessage(msg.fromUser, body + extra, msg.imageUri)
+            }
+        val id = UUID.randomUUID().toString()
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        stopFlag = stop
+        placeholderId = id
+        messages.add(ChatMessage(id, "", false))
+        isSending = true
+        val webSearchOn = preferences.getBoolean("chat_web_search", true)
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        job = scope.launch {
+            var streamFinished = false
+            try {
+                var sysPrompt = baseSystem
+                var finalContent = ""
+                var finalReasoning: String? = null
+                var finalUsage: String? = null
+                var round = 0
+                while (true) {
+                    streamFinished = false
+                    val result = withContext(Dispatchers.IO) {
+                        MareaApi.stream(cfg, sysPrompt, history, appContext, shouldStop = { stop.get() }) { content, reasoning ->
+                            handler.post {
+                                if (streamFinished) return@post
+                                val i = messages.indexOfFirst { it.id == id }
+                                if (i >= 0) {
+                                    val visible = MareaChatArtifacts.stripForDisplay(content)
+                                    messages[i] = messages[i].copy(
+                                        text = visible,
+                                        reasoning = reasoning.takeIf { it.isNotBlank() }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    streamFinished = true
+                    val parsed = MareaChatArtifacts.parse(result.content)
+                    if (parsed.searchQuery != null && webSearchOn && round < 2) {
+                        round++
+                        val q = parsed.searchQuery
+                        handler.post {
+                            val i = messages.indexOfFirst { it.id == id }
+                            if (i >= 0) messages[i] = messages[i].copy(text = "正在联网查：" + q)
+                        }
+                        val hits = withContext(Dispatchers.IO) { MareaWebSearch.search(q) }
+                        val block = if (hits.isEmpty()) "（这次没搜到结果，直接回答或直说没查到，不要再输出 [SEARCH]）" else MareaWebSearch.formatForPrompt(hits)
+                        sysPrompt = baseSystem + "\n\n【系统已替你联网，搜索「" + q + "」的结果】\n" + block +
+                            "\n请据此直接回答；不要再输出 [SEARCH]；引用来源用 [LINK url=\"...\" title=\"...\"]。"
+                        continue
+                    }
+                    finalContent = result.content
+                    finalReasoning = result.reasoning
+                    finalUsage = result.usageNote
+                    break
+                }
+                val parsed = MareaChatArtifacts.parse(finalContent)
+                val attachments = if (parsed.files.isEmpty()) emptyList() else withContext(Dispatchers.IO) { MareaChatArtifacts.saveFiles(appContext, parsed.files) }
+                val i = messages.indexOfFirst { it.id == id }
+                if (i >= 0) {
+                    messages[i] = messages[i].copy(
+                        text = parsed.text,
+                        reasoning = finalReasoning,
+                        usage = finalUsage,
+                        attachments = attachments,
+                        links = parsed.links
+                    )
+                }
+                save(appContext)
+                if (preferences.getBoolean("chat_sound", true) && !preferences.getBoolean("chat_dnd", false)) {
+                    runCatching {
+                        val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+                        android.media.RingtoneManager.getRingtone(appContext, uri)?.play()
+                    }
+                }
+            } catch (ce: CancellationException) {
+                streamFinished = true
+                if (placeholderId == id) {
+                    val i = messages.indexOfFirst { it.id == id }
+                    if (i >= 0) {
+                        val cur = messages[i].text
+                        messages[i] = if (cur.isBlank()) messages[i].copy(text = "（已停止回复）", isError = true)
+                            else messages[i].copy(text = cur + "\n\n（已停止）")
+                    }
+                    save(appContext)
+                }
+            } catch (error: Exception) {
+                streamFinished = true
+                if (placeholderId == id) {
+                    val reason = error.message?.takeIf { it.isNotBlank() } ?: "未知错误"
+                    val i = messages.indexOfFirst { it.id == id }
+                    if (i >= 0) {
+                        val partial = messages[i].text
+                        messages[i] = messages[i].copy(
+                            text = if (partial.isBlank()) "请求失败：" + reason else partial + "\n\n[中断] " + reason,
+                            isError = true
+                        )
+                    } else {
+                        messages.add(ChatMessage(UUID.randomUUID().toString(), "请求失败：" + reason, false, isError = true))
+                    }
+                    save(appContext)
+                }
+            } finally {
+                if (placeholderId == id) {
+                    placeholderId = null
+                    isSending = false
+                    job = null
+                }
+            }
+        }
+    }
+
+    fun clear(context: Context) {
+        stopFlag?.set(true)
+        job?.cancel()
+        placeholderId = null
+        isSending = false
+        job = null
+        messages.clear()
+        save(context)
+    }
+
+    fun interrupt(context: Context) {
+        val id = placeholderId ?: return
+        stopFlag?.set(true)
+        job?.cancel()
+        val i = messages.indexOfFirst { it.id == id }
+        if (i >= 0) {
+            val cur = messages[i].text
+            messages[i] = if (cur.isBlank()) messages[i].copy(text = "（已停止回复）", isError = true)
+                else messages[i].copy(text = cur + "\n\n（已停止）")
+        }
+        placeholderId = null
+        isSending = false
+        job = null
+        save(context)
     }
 }
