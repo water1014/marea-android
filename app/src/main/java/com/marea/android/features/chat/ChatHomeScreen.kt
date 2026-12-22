@@ -105,7 +105,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-private data class ChatMessage(
+internal data class ChatMessage(
     val id: String,
     val text: String,
     val fromUser: Boolean,
