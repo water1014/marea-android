@@ -467,7 +467,14 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
             }
             Spacer(Modifier.height(10.dp))
             if (showEmoji) {
-                MareaEmojiPanel(onPick = { draft += it }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                MareaEmojiPanel(
+                    onPick = { draft += it },
+                    onPickSticker = { path ->
+                        if (!isSending) pendingImage = Uri.fromFile(java.io.File(path)).toString()
+                        showEmoji = false
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlassRound(Icons.Outlined.Add, "发送文件") { filePicker.launch(arrayOf("*/*")) }
