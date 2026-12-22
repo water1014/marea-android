@@ -108,6 +108,32 @@ object MareaDiaryStore {
         entries.clear(); entries.addAll(sorted); persist(context)
     }
     fun remove(context: Context, id: String) { entries.removeAll { it.id == id }; persist(context) }
+
+    val liked = mutableStateListOf<String>()
+    val saved = mutableStateListOf<String>()
+    private var marksLoaded = false
+    fun loadMarks(context: Context) {
+        if (marksLoaded) return
+        marksLoaded = true
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        liked.clear(); saved.clear()
+        runCatching { val a = JSONArray(p.getString("liked", "[]") ?: "[]"); for (i in 0 until a.length()) liked.add(a.optString(i)) }
+        runCatching { val a = JSONArray(p.getString("saved", "[]") ?: "[]"); for (i in 0 until a.length()) saved.add(a.optString(i)) }
+    }
+    private fun persistMarks(context: Context) {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        p.putString("liked", JSONArray(liked.toList()).toString())
+        p.putString("saved", JSONArray(saved.toList()).toString())
+        p.apply()
+    }
+    fun toggleLiked(context: Context, id: String) {
+        if (liked.contains(id)) liked.remove(id) else liked.add(id)
+        persistMarks(context)
+    }
+    fun toggleSaved(context: Context, id: String) {
+        if (saved.contains(id)) saved.remove(id) else saved.add(id)
+        persistMarks(context)
+    }
 }
 
 @Composable
@@ -122,8 +148,9 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
     var selectedEntry by remember { mutableStateOf<MareaDiaryEntry?>(null) }
     var selectedMedia by remember { mutableStateOf<MareaDiaryMedia?>(null) }
     var mediaReturnPage by remember { mutableStateOf("list") }
-    val liked = remember { mutableStateListOf<String>() }
-    val saved = remember { mutableStateListOf<String>() }
+    LaunchedEffect(Unit) { MareaDiaryStore.loadMarks(context) }
+    val liked = MareaDiaryStore.liked
+    val saved = MareaDiaryStore.saved
     val all = MareaDiaryStore.entries
     val shown = all.filter { e -> (tag == "全部" || e.tag == tag) &&
         (query.isBlank() || e.title.contains(query.trim(), true) || e.body.contains(query.trim(), true)) }
@@ -196,8 +223,8 @@ fun MareaDiaryScreen(onBack: () -> Unit = {}) {
                             isSaved = saved.contains(entry.id),
                             floor = all.indexOf(entry) + 1,
                             onOpen = { selectedEntry = entry; page = "read" },
-                            onLike = { if (liked.contains(entry.id)) liked.remove(entry.id) else liked.add(entry.id) },
-                            onSave = { if (saved.contains(entry.id)) saved.remove(entry.id) else saved.add(entry.id) },
+                            onLike = { MareaDiaryStore.toggleLiked(context, entry.id) },
+                            onSave = { MareaDiaryStore.toggleSaved(context, entry.id) },
                             onEdit = { editing = entry; selectedEntry = entry; page = "edit" },
                             onMediaOpen = { mediaReturnPage = page; selectedMedia = it; page = "media" }
                         )
