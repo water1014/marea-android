@@ -512,7 +512,7 @@ private fun DiaryImageViewer(media: MareaDiaryMedia, candidates: List<MareaDiary
                     contentAlignment = Alignment.Center
                 ) { Text("‹", color = Color.White, fontSize = 24.sp) }
                 Spacer(Modifier.weight(1f))
-                Text("${pager.currentPage + 1} / ${list.size}", color = Color.White, fontSize = 13.sp)
+                if (list.size > 1) Text("${pager.currentPage + 1} / ${list.size}", color = Color.White, fontSize = 13.sp)
                 Spacer(Modifier.weight(1f))
                 Spacer(Modifier.size(36.dp))
             }
