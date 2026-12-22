@@ -154,4 +154,32 @@ object MareaGalleryStore {
     }
 
     fun allPhotos(): List<Pair<String, GalleryPhoto>> = albums.flatMap { album -> album.photos.map { album.id to it } }
+
+    /** 批量把照片移到另一个相簿（按 (albumId, photoId) 定位）。 */
+    fun movePhotos(context: Context, items: List<Pair<String, String>>, toAlbumId: String) {
+        if (items.isEmpty()) return
+        val target = albums.firstOrNull { it.id == toAlbumId } ?: return
+        val moving = mutableListOf<GalleryPhoto>()
+        items.forEach { (albumId, photoId) ->
+            if (albumId == toAlbumId) return@forEach
+            val album = albums.firstOrNull { it.id == albumId } ?: return@forEach
+            val photo = album.photos.firstOrNull { it.id == photoId } ?: return@forEach
+            moving.add(photo)
+            replace(context, album.copy(photos = album.photos.filterNot { it.id == photoId }))
+        }
+        if (moving.isNotEmpty()) {
+            val fresh = albums.firstOrNull { it.id == toAlbumId } ?: target
+            replace(context, fresh.copy(photos = fresh.photos + moving))
+        }
+    }
+
+    /** 批量删除照片。 */
+    fun removePhotos(context: Context, items: List<Pair<String, String>>) {
+        if (items.isEmpty()) return
+        val byAlbum = items.groupBy({ it.first }, { it.second })
+        byAlbum.forEach { (albumId, photoIds) ->
+            val album = albums.firstOrNull { it.id == albumId } ?: return@forEach
+            replace(context, album.copy(photos = album.photos.filterNot { it.id in photoIds }))
+        }
+    }
 }
