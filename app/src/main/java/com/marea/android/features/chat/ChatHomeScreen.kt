@@ -32,6 +32,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.font.FontStyle
 import com.marea.android.design.theme.MareaSerif
+import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaDialogAction
+import com.marea.android.design.MareaDialogField
+import com.marea.android.design.MareaDialogRow
+import com.marea.android.design.MareaDialogDanger
+import com.marea.android.design.MareaDialogInk
+import com.marea.android.design.MareaDialogMuted
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -594,61 +601,51 @@ fun ChatHomeScreen(onBack: () -> Unit = {}, onOpenChatManagement: () -> Unit = {
     }
 
     selectedMessage?.let { message ->
-        AlertDialog(
-            onDismissRequest = { selectedMessage = null },
-            title = { Text("消息操作", color = Color(0xFF111111), fontFamily = FontFamily.Serif) },
-            confirmButton = {
-                TextButton(onClick = {
+    selectedMessage?.let { message ->
+        MareaDialogFrame(
+            "消息操作",
+            { selectedMessage = null },
+            actions = { MareaDialogAction("取消", MareaDialogMuted) { selectedMessage = null } }
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                MareaDialogRow("复制") {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("message", message.text))
                     selectedMessage = null
-                }) { Text("复制", color = Color(0xFF111111)) }
-            },
-            dismissButton = {
-                Column(horizontalAlignment = Alignment.End) {
-                    Row {
-                        if (message.text.isNotBlank()) {
-                            TextButton(onClick = { replyQuote = message; selectedMessage = null }) {
-                                Text("引用", color = Color(0xFF111111))
-                            }
-                            TextButton(onClick = {
-                                MareaMemoryStore.save(
-                                    context,
-                                    MareaMemoryEntry(
-                                        id = UUID.randomUUID().toString(),
-                                        title = message.text.trim().take(14),
-                                        body = message.text.trim(),
-                                        category = "关键",
-                                        pinned = false,
-                                        at = System.currentTimeMillis()
-                                    )
-                                )
-                                selectedMessage = null
-                            }) { Text("存记忆", color = Color(0xFF111111)) }
-                        }
-                    }
-                    Row {
-                        if (!message.fromUser && !isSending) {
-                            TextButton(onClick = { regenerateFrom(message) }) {
-                                Text("重新生成", color = Color(0xFF111111))
-                            }
-                        }
-                        if (message.fromUser && !isSending) {
-                            TextButton(onClick = {
-                                editingId = message.id
-                                draft = message.text
-                                selectedMessage = null
-                            }) { Text("编辑", color = Color(0xFF111111)) }
-                        }
-                        TextButton(onClick = { messages.removeAll { it.id == message.id }; saveMessages(); selectedMessage = null }) {
-                            Text("删除", color = Color(0xFF111111))
-                        }
-                        TextButton(onClick = { selectedMessage = null }) { Text("取消", color = Color(0xFF777777)) }
+                }
+                if (message.text.isNotBlank()) {
+                    MareaDialogRow("引用") { replyQuote = message; selectedMessage = null }
+                    MareaDialogRow("存记忆") {
+                        MareaMemoryStore.save(
+                            context,
+                            MareaMemoryEntry(
+                                id = UUID.randomUUID().toString(),
+                                title = message.text.trim().take(14),
+                                body = message.text.trim(),
+                                category = "关键",
+                                pinned = false,
+                                at = System.currentTimeMillis()
+                            )
+                        )
+                        selectedMessage = null
                     }
                 }
-            },
-            containerColor = Color.White
-        )
+                if (!message.fromUser && !isSending) {
+                    MareaDialogRow("重新生成") { regenerateFrom(message) }
+                }
+                if (message.fromUser && !isSending) {
+                    MareaDialogRow("编辑") {
+                        editingId = message.id
+                        draft = message.text
+                        selectedMessage = null
+                    }
+                }
+                MareaDialogRow("删除", MareaDialogDanger) {
+                    messages.removeAll { it.id == message.id }; saveMessages(); selectedMessage = null
+                }
+            }
+        }
+    }
     }
 }
 @Composable
@@ -1270,44 +1267,40 @@ private fun MareaModelPickerDialog(current: String, onDismiss: () -> Unit, onPic
         error = result.exceptionOrNull()?.message ?: ""
         loading = false
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("换模型", color = Color(0xFF1A1A1A), fontFamily = MareaSerif) },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                if (loading) {
-                    Text("正在拉取模型列表…", color = Color(0xFF8C8C8C), fontSize = 12.sp)
-                } else if (models.isEmpty()) {
-                    Text(
-                        if (error.isBlank()) "没拉到模型列表，可以手动填名字。" else "拉取失败：" + error.take(90),
-                        color = Color(0xFF8C8C8C), fontSize = 11.sp
-                    )
-                } else {
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        models.forEach { id ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable { onPick(id) }.padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(id, color = Color(0xFF1A1A1A), fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (id == current) Text("当前", color = Color(0xFF8C8C8C), fontSize = 10.sp)
-                            }
+    MareaDialogFrame(
+        "换模型",
+        onDismiss,
+        actions = { MareaDialogAction("关闭", MareaDialogMuted, onDismiss) }
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            if (loading) {
+                Text("正在拉取模型列表…", color = Color(0xFF8C8C8C), fontSize = 12.sp)
+            } else if (models.isEmpty()) {
+                Text(
+                    if (error.isBlank()) "没拉到模型列表，可以手动填名字。" else "拉取失败：" + error.take(90),
+                    color = Color(0xFF8C8C8C), fontSize = 11.sp
+                )
+            } else {
+                Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
+                    models.forEach { id ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onPick(id) }.padding(vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(id, color = Color(0xFF1A1A1A), fontSize = 13.sp, fontFamily = MareaSerif, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (id == current) Text("当前", color = Color(0xFF8C8C8C), fontSize = 10.sp)
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    manual, { manual = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("手动输入模型名") }, shape = RoundedCornerShape(10.dp)
-                )
-                TextButton(onClick = { if (manual.isNotBlank()) onPick(manual.trim()) }) {
-                    Text("用这个名字", color = Color(0xFF1A1A1A))
-                }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭", color = Color(0xFF8C8C8C)) } },
-        containerColor = Color.White
-    )
+            Spacer(Modifier.height(12.dp))
+            MareaDialogField(manual, { manual = it }, placeholder = "手动输入模型名", singleLine = true)
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                MareaDialogAction("用这个名字", MareaDialogInk) { if (manual.isNotBlank()) onPick(manual.trim()) }
+            }
+        }
+    }
 }
 
 @Composable
