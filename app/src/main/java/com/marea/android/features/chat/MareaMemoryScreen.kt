@@ -78,6 +78,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.theme.MareaSerif
 import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaEditorPage
+import com.marea.android.design.MareaEditorField
 import com.marea.android.design.MareaDialogAction
 import com.marea.android.design.MareaDialogField
 import com.marea.android.design.MareaDialogChip
@@ -764,22 +766,18 @@ private fun MemoryEditorDialog(
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var body by remember { mutableStateOf(initial?.body ?: "") }
     var category by remember { mutableStateOf(initial?.category ?: "生活") }
-    MareaDialogFrame(
-        if (initial == null) "新增记忆" else "编辑记忆",
-        onDismiss,
-        actions = {
-            if (onDelete != null) MareaDialogAction("删除", MareaDialogDanger, onDelete)
-            MareaDialogAction("取消", MareaDialogMuted, onDismiss)
-            MareaDialogAction("保存", MareaDialogInk) {
-                if (title.isNotBlank() || body.isNotBlank()) onSave(title.trim(), body.trim(), category)
-            }
-        }
+    MareaEditorPage(
+        title = if (initial == null) "新增记忆" else "编辑记忆",
+        onCancel = onDismiss,
+        actionLabel = "保存",
+        onAction = { if (title.isNotBlank() || body.isNotBlank()) onSave(title.trim(), body.trim(), category) },
+        onDelete = onDelete
     ) {
         Column(Modifier.fillMaxWidth()) {
-            MareaDialogField(title, { title = it }, placeholder = "标题，比如：她不吃香菜", singleLine = true)
-            Spacer(Modifier.height(10.dp))
-            MareaDialogField(body, { body = it }, placeholder = "内容，可写细节", minHeight = 96.dp)
-            Spacer(Modifier.height(12.dp))
+            MareaEditorField(title, { title = it }, placeholder = "标题，比如：她不吃香菜", singleLine = true, minHeight = 50.dp, fontSize = 20.sp)
+            Spacer(Modifier.height(18.dp))
+            MareaEditorField(body, { body = it }, placeholder = "内容，可写细节", minHeight = 160.dp, fontSize = 15.sp, lineHeight = 25.sp)
+            Spacer(Modifier.height(20.dp))
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
