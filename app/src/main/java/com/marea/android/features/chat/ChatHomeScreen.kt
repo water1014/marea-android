@@ -1395,7 +1395,6 @@ internal object MareaChatRuntime {
             "- 需要联网查资料、看最新消息时，只输出 [SEARCH]搜索词[/SEARCH]，系统会替你联网查好，把结果交回来你再回答；不要假装已经查过。\n" +
             "- 分享网页或出处用 [LINK url=\"https://...\" title=\"标题\" desc=\"一句说明\"]，系统会显示成链接卡片，点开就能看。\n" +
             "- 要真的给我发文件（文档、图稿、清单、网页等），用 [FILE name=\"文件名.ext\" mime=\"类型\"]文件完整内容[/FILE]。系统会把内容真正写成文件存下来发给我，文件本身就是成品，不要再说“你可以复制保存”。\n"
-        val baseSystem = MareaApi.systemPromptWithMemory(appContext) + abilities + if (continueNote != null) "\n\n【系统提示】" + continueNote else ""
         val history = messages.filter { !it.isError || it.interrupted }
             .takeLast(cfg.contextLimit.coerceIn(2, 200))
             .map { msg ->
@@ -1415,6 +1414,10 @@ internal object MareaChatRuntime {
                 val body = msg.text.ifBlank { if (msg.images().isNotEmpty()) "[图片]" else msg.text }
                 MareaApiMessage(msg.fromUser, body + extra, msg.images())
             }.let { list -> if (continueNote != null) list + MareaApiMessage(true, "接着上面没说完的继续写，不要重复，不要从头开始。") else list }
+        val recallQuery = messages.filter { !it.isError || it.interrupted }.takeLast(8)
+            .joinToString(" ") { m -> m.text + " " + m.attachments.joinToString(" ") { a -> a.name } }
+            .take(600)
+        val baseSystem = MareaApi.systemPromptWithMemory(appContext, recallQuery) + abilities + if (continueNote != null) "\n\n【系统提示】" + continueNote else ""
         val id = UUID.randomUUID().toString()
         val stop = java.util.concurrent.atomic.AtomicBoolean(false)
         stopFlag = stop
