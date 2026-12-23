@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaEditorPage
+import com.marea.android.design.MareaEditorField
 import com.marea.android.design.MareaDialogAction
 import com.marea.android.design.MareaDialogField
 import com.marea.android.design.MareaDialogChip
@@ -275,25 +277,27 @@ private fun CalendarEventDialog(
     var note by remember(initial?.id) { mutableStateOf(initial?.note ?: "") }
     var type by remember(initial?.id) { mutableStateOf(initial?.type ?: "日程") }
     var day by remember(initial?.id) { mutableStateOf(initial?.dayKey ?: initialDay) }
-    MareaDialogFrame(if (initial == null) "记下安排" else "编辑安排", onDismiss, actions = {
-        if (onDelete != null) MareaDialogAction("删除", MareaDialogDanger, onDelete)
-        MareaDialogAction("取消", MareaDialogMuted, onDismiss)
-        MareaDialogAction("收好", MareaDialogInk) {
+    MareaEditorPage(
+        title = if (initial == null) "记下安排" else "编辑安排",
+        onCancel = onDismiss,
+        actionLabel = "收好",
+        onAction = {
             val validDate = runCatching {
                 SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse(day)?.let {
                     SimpleDateFormat("yyyy-MM-dd", Locale.US).format(it)
                 }
             }.getOrNull()
             if (title.isNotBlank() && validDate != null) onSave(title.trim(), note.trim(), type, validDate)
-        }
-    }) {
+        },
+        onDelete = onDelete
+    ) {
         Column(Modifier.fillMaxWidth()) {
-            MareaDialogField(title, { title = it }, placeholder = "事项名称", singleLine = true)
-            Spacer(Modifier.height(9.dp))
-            MareaDialogField(day, { day = it }, placeholder = "日期 YYYY-MM-DD", singleLine = true)
-            Spacer(Modifier.height(9.dp))
-            MareaDialogField(note, { note = it }, placeholder = "备注", minHeight = 92.dp)
-            Spacer(Modifier.height(12.dp))
+            MareaEditorField(title, { title = it }, placeholder = "事项名称", singleLine = true, minHeight = 50.dp, fontSize = 19.sp)
+            Spacer(Modifier.height(18.dp))
+            MareaEditorField(day, { day = it }, placeholder = "日期 YYYY-MM-DD", singleLine = true)
+            Spacer(Modifier.height(16.dp))
+            MareaEditorField(note, { note = it }, placeholder = "备注", minHeight = 130.dp)
+            Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MareaCalendarStore.types.forEach { value ->
                     MareaDialogChip(value, type == value, { type = value }, Modifier.weight(1f))
