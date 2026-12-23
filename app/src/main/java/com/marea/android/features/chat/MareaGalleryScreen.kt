@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import com.marea.android.design.MareaDialogFrame
 import com.marea.android.design.MareaEditorPage
 import com.marea.android.design.MareaEditorField
+import com.marea.android.design.MareaEditorLabel
 import com.marea.android.design.MareaDialogAction
 import com.marea.android.design.MareaDialogField
 import com.marea.android.design.MareaDialogDanger
@@ -539,12 +540,13 @@ private fun AlbumEditorDialog(initial: GalleryAlbum?, onDismiss: () -> Unit, onS
         title = if (initial == null) "新建相簿" else "相簿信息",
         onCancel = onDismiss,
         actionLabel = "保存",
-        onAction = { if (name.isNotBlank()) onSave(name.trim(), note.trim()) }
+        onAction = { if (name.isNotBlank()) onSave(name.trim(), note.trim()) },
+        footer = "一个小相簿，就是一个格子。"
     ) {
         Column(Modifier.fillMaxWidth()) {
-            MareaEditorField(name, { name = it }, placeholder = "相簿名字", singleLine = true, minHeight = 50.dp, fontSize = 19.sp)
-            Spacer(Modifier.height(18.dp))
-            MareaEditorField(note, { note = it }, placeholder = "留一句小记", minHeight = 110.dp)
+            MareaEditorField(name, { name = it }, placeholder = "给这个相簿起个名字", singleLine = true, minHeight = 46.dp, fontSize = 19.sp, label = "相簿名字")
+            Spacer(Modifier.height(20.dp))
+            MareaEditorField(note, { note = it }, placeholder = "留一句小记", minHeight = 120.dp, label = "小记")
         }
     }
 }
