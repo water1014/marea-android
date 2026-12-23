@@ -80,6 +80,7 @@ import com.marea.android.design.theme.MareaSerif
 import com.marea.android.design.MareaDialogFrame
 import com.marea.android.design.MareaEditorPage
 import com.marea.android.design.MareaEditorField
+import com.marea.android.design.MareaEditorLabel
 import com.marea.android.design.MareaDialogAction
 import com.marea.android.design.MareaDialogField
 import com.marea.android.design.MareaDialogChip
@@ -771,13 +772,15 @@ private fun MemoryEditorDialog(
         onCancel = onDismiss,
         actionLabel = "保存",
         onAction = { if (title.isNotBlank() || body.isNotBlank()) onSave(title.trim(), body.trim(), category) },
-        onDelete = onDelete
+        onDelete = onDelete,
+        footer = "写下来的会被记着，以后提到相关的事，我会想起它。"
     ) {
         Column(Modifier.fillMaxWidth()) {
-            MareaEditorField(title, { title = it }, placeholder = "标题，比如：她不吃香菜", singleLine = true, minHeight = 50.dp, fontSize = 20.sp)
-            Spacer(Modifier.height(18.dp))
-            MareaEditorField(body, { body = it }, placeholder = "内容，可写细节", minHeight = 160.dp, fontSize = 15.sp, lineHeight = 25.sp)
+            MareaEditorField(title, { title = it }, placeholder = "给这条记忆起个名字", singleLine = true, minHeight = 46.dp, fontSize = 20.sp, label = "标题")
             Spacer(Modifier.height(20.dp))
+            MareaEditorField(body, { body = it }, placeholder = "写下细节，以后翻到还能想起来", minHeight = 180.dp, fontSize = 15.sp, lineHeight = 25.sp, label = "正文")
+            Spacer(Modifier.height(22.dp))
+            MareaEditorLabel("分类")
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
