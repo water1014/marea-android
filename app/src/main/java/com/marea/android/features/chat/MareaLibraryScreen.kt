@@ -38,6 +38,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaEditorPage
+import com.marea.android.design.MareaEditorField
 import com.marea.android.design.MareaDialogAction
 import com.marea.android.design.MareaDialogField
 import com.marea.android.design.MareaDialogChip
@@ -235,16 +237,18 @@ private fun LibraryEditorDialog(
     var title by remember(initial?.id) { mutableStateOf(initial?.title ?: "") }
     var content by remember(initial?.id) { mutableStateOf(initial?.content ?: "") }
     var category by remember(initial?.id) { mutableStateOf(initial?.category ?: "世界书") }
-    MareaDialogFrame(if (initial == null) "收录资料" else "编辑资料", onDismiss, actions = {
-        if (onDelete != null) MareaDialogAction("删除", MareaDialogDanger, onDelete)
-        MareaDialogAction("取消", MareaDialogMuted, onDismiss)
-        MareaDialogAction("收好", MareaDialogInk) { if (title.isNotBlank() || content.isNotBlank()) onSave(title.trim(), content.trim(), category) }
-    }) {
+    MareaEditorPage(
+        title = if (initial == null) "收录资料" else "编辑资料",
+        onCancel = onDismiss,
+        actionLabel = "收好",
+        onAction = { if (title.isNotBlank() || content.isNotBlank()) onSave(title.trim(), content.trim(), category) },
+        onDelete = onDelete
+    ) {
         Column(Modifier.fillMaxWidth()) {
-            MareaDialogField(title, { title = it }, placeholder = "标题", singleLine = true)
-            Spacer(Modifier.height(10.dp))
-            MareaDialogField(content, { content = it }, placeholder = "资料内容", minHeight = 132.dp)
-            Spacer(Modifier.height(12.dp))
+            MareaEditorField(title, { title = it }, placeholder = "标题", singleLine = true, minHeight = 50.dp, fontSize = 19.sp)
+            Spacer(Modifier.height(18.dp))
+            MareaEditorField(content, { content = it }, placeholder = "资料内容", minHeight = 200.dp, fontSize = 15.sp, lineHeight = 25.sp)
+            Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 MareaLibraryStore.categories.forEach { value ->
                     MareaDialogChip(value, category == value, { category = value })
