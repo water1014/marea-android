@@ -130,9 +130,9 @@ object MareaApi {
         prefs(context).getString("system_prompt", "").orEmpty()
 
     /** 人设 + 长期记忆摘要，聊天、动态共用同一份，避免哪边看不到她记的东西。 */
-    fun systemPromptWithMemory(context: Context): String {
+    fun systemPromptWithMemory(context: Context, query: String? = null): String {
         val base = systemPrompt(context)
-        val digest = MareaMemoryStore.digest()
+        val digest = if (query == null) MareaMemoryStore.digest() else MareaMemoryStore.digestFor(query)
         return if (digest.isBlank()) base else base + "\n\n" + digest
     }
 
