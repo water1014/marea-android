@@ -73,6 +73,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.glass.mareaGlass
+import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaDialogAction
+import com.marea.android.design.MareaDialogField
+import com.marea.android.design.MareaDialogChip
+import com.marea.android.design.MareaDialogDanger
+import com.marea.android.design.MareaDialogInk
+import com.marea.android.design.MareaDialogMuted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -414,56 +421,50 @@ fun MareaMomentsScreen(onBack: () -> Unit = {}, onOpenGallery: () -> Unit = {}) 
     }
 
     menuFor?.let { moment ->
-        AlertDialog(
-            onDismissRequest = { menuFor = null },
-            title = { Text("这条动态", color = MoInk, fontFamily = FontFamily.Serif) },
-            text = { Text(if (moment.pinned) "已置顶" else "未置顶", color = MoMuted, fontSize = 13.sp) },
-            confirmButton = {
-                TextButton(onClick = {
+        MareaDialogFrame(
+            "这条动态",
+            { menuFor = null },
+            actions = {
+                MareaDialogAction("取消", MareaDialogMuted) { menuFor = null }
+                MareaDialogAction(if (moment.pinned) "取消置顶" else "置顶", MareaDialogInk) {
                     MareaMomentsStore.togglePin(context, moment.id)
                     menuFor = null
-                }) { Text(if (moment.pinned) "取消置顶" else "置顶", color = MoInk) }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        editingMoment = moment
-                        showComposer = true
-                        menuFor = null
-                    }) { Text("编辑", color = MoInk) }
-                    TextButton(onClick = {
-                        MareaMomentsStore.remove(context, moment.id)
-                        menuFor = null
-                    }) { Text("删除", color = Color(0xFFB3392B)) }
-                    TextButton(onClick = { menuFor = null }) { Text("取消", color = MoMuted) }
                 }
-            },
-            containerColor = Color.White
-        )
+                MareaDialogAction("编辑", MareaDialogInk) {
+                    editingMoment = moment
+                    showComposer = true
+                    menuFor = null
+                }
+                MareaDialogAction("删除", MareaDialogDanger) {
+                    MareaMomentsStore.remove(context, moment.id)
+                    menuFor = null
+                }
+            }
+        ) {
+            Text(if (moment.pinned) "已置顶" else "未置顶", color = MoMuted, fontSize = 13.sp)
+        }
     }
 
     if (showBoard) {
         val board = all.flatMap { moment -> moment.comments.map { it to moment.text.take(24) } }
             .sortedByDescending { it.first.at }
-        AlertDialog(
-            onDismissRequest = { showBoard = false },
-            title = { Text("留言板", color = MoInk, fontFamily = FontFamily.Serif) },
-            text = {
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
-                    if (board.isEmpty()) {
-                        item { Text("还没有留言。点动态下面的评论图标就能写。", color = MoMuted, fontSize = 13.sp) }
-                    }
-                    items(board) { (comment, source) ->
-                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            Text(comment.author + "：" + comment.text, color = MoInk, fontSize = 13.sp, lineHeight = 19.sp)
-                            Text(moTime(comment.at) + " · 来自「" + source + "」", color = MoFaint, fontSize = 10.sp)
-                        }
+        MareaDialogFrame(
+            "留言板",
+            { showBoard = false },
+            actions = { MareaDialogAction("关闭", MareaDialogMuted) { showBoard = false } }
+        ) {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
+                if (board.isEmpty()) {
+                    item { Text("还没有留言。点动态下面的评论图标就能写。", color = MoMuted, fontSize = 13.sp) }
+                }
+                items(board) { (comment, source) ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Text(comment.author + "：" + comment.text, color = MoInk, fontSize = 13.sp, lineHeight = 19.sp)
+                        Text(moTime(comment.at) + " · 来自「" + source + "」", color = MoFaint, fontSize = 10.sp)
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showBoard = false }) { Text("关闭", color = MoInk) } },
-            containerColor = Color.White
-        )
+            }
+        }
     }
 }
 
@@ -516,58 +517,42 @@ private fun MomentComposer(initial: Moment?, myName: String, partnerName: String
             image = uri.toString()
         }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "新动态" else "编辑动态", color = MoInk, fontFamily = FontFamily.Serif) },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    text,
-                    { text = it },
-                    Modifier.fillMaxWidth().heightIn(min = 110.dp),
-                    placeholder = { Text("分享新鲜事…") },
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("me" to myName, "partner" to partnerName).forEach { (key, label) ->
-                        val active = author == key
-                        Box(
-                            Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(10.dp))
-                                .background(if (active) MoInk else Color(0xFFF2F2F2))
-                                .clickable { author = key },
-                            contentAlignment = Alignment.Center
-                        ) { Text(label, color = if (active) Color.White else MoInk, fontSize = 12.sp) }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { picker.launch(arrayOf("image/*")) }) {
-                        Text(if (image == null) "添加图片" else "换一张", color = MoInk, fontSize = 13.sp)
-                    }
-                    if (image != null) {
-                        val bitmap = rememberBitmap(context, image)
-                        if (bitmap != null) {
-                            Image(
-                                bitmap.asImageBitmap(),
-                                contentDescription = null,
-                                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-                        TextButton(onClick = { image = null }) { Text("移除", color = MoMuted, fontSize = 12.sp) }
-                    }
+    MareaDialogFrame(
+        if (initial == null) "新动态" else "编辑动态",
+        onDismiss,
+        actions = {
+            MareaDialogAction("取消", MareaDialogMuted, onDismiss)
+            MareaDialogAction(if (initial == null) "发布" else "保存", MareaDialogInk) {
+                if (text.isNotBlank() || image != null) onPublish(text.trim(), image, author)
+            }
+        }
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            MareaDialogField(text, { text = it }, placeholder = "分享新鲜事…", minHeight = 110.dp)
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("me" to myName, "partner" to partnerName).forEach { (key, label) ->
+                    MareaDialogChip(label, author == key, { author = key }, Modifier.weight(1f))
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { if (text.isNotBlank() || image != null) onPublish(text.trim(), image, author) }
-            ) { Text(if (initial == null) "发布" else "保存", color = MoInk) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消", color = MoMuted) } },
-        containerColor = Color.White
-    )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MareaDialogAction(if (image == null) "添加图片" else "换一张", MareaDialogInk) { picker.launch(arrayOf("image/*")) }
+                if (image != null) {
+                    val bitmap = rememberBitmap(context, image)
+                    if (bitmap != null) {
+                        Image(
+                            bitmap.asImageBitmap(),
+                            contentDescription = null,
+                            modifier = Modifier.padding(start = 4.dp).size(44.dp).clip(RoundedCornerShape(8.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                    MareaDialogAction("移除", MareaDialogMuted) { image = null }
+                }
+            }
+        }
+    }
 }
 @Composable
 private fun MomentPhotoViewer(uris: List<String>, startUri: String, onDismiss: () -> Unit) {
