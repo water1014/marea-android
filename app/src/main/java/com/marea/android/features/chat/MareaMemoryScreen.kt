@@ -1,9 +1,20 @@
 package com.marea.android.features.chat
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import android.util.Log
+import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,35 +25,42 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Star
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.marea.android.design.glass.mareaGlass
+import androidx.compose.ui.viewinterop.AndroidView
+import com.marea.android.design.theme.MareaSerif
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -50,144 +68,166 @@ import java.util.UUID
 
 private val MemInk = Color(0xFF1A1A1A)
 private val MemMuted = Color(0xFF8C8C8C)
-private val MemFaint = Color(0xFFBDBDBD)
+
+/** JS 桥：页面里点水珠 → openMemory(id)；页面启动/刷新时读 getMemories()/getBackground()。 */
+private class MemoryJsBridge {
+    @Volatile var memoriesJson: String = "[]"
+    @Volatile var backgroundDataUrl: String = ""
+    var openHandler: (String) -> Unit = {}
+    @JavascriptInterface fun getMemories(): String = memoriesJson
+    @JavascriptInterface fun getBackground(): String = backgroundDataUrl
+    @JavascriptInterface fun openMemory(id: String) { openHandler(id) }
+}
 
 @Composable
 fun MareaMemoryScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { MareaMemoryStore.load(context) }
-    var query by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("全部") }
+    val scope = rememberCoroutineScope()
+    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var webReady by remember { mutableStateOf(false) }
+    var detailEntry by remember { mutableStateOf<MareaMemoryEntry?>(null) }
     var editing by remember { mutableStateOf<MareaMemoryEntry?>(null) }
     var showEditor by remember { mutableStateOf(false) }
-    val all = MareaMemoryStore.entries
-    val shown = all.filter { entry ->
-        (category == "全部" || entry.category == category) &&
-            (query.isBlank() || entry.title.contains(query.trim(), true) || entry.body.contains(query.trim(), true))
-    }
-    val pinnedCount = all.count { it.pinned }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                Text("‹  返回", color = MemInk, fontSize = 15.sp)
-            }
-            Spacer(Modifier.weight(1f))
-            Text("记忆", color = MemInk, fontFamily = FontFamily.Serif, fontSize = 18.sp)
-            Spacer(Modifier.weight(1f))
-            TextButton(
-                onClick = {
-                    editing = null
-                    showEditor = true
-                },
-                contentPadding = PaddingValues(horizontal = 6.dp)
-            ) { Text("＋ 新增", color = MemInk, fontSize = 14.sp) }
-        }
-
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
-            Text(
-                "共 ${all.size} 条 · 置顶 $pinnedCount 条 · 置顶与最新会带进聊天",
-                color = MemMuted,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                query,
-                { query = it },
-                Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = { Text("搜索记忆", fontSize = 13.sp) },
-                shape = RoundedCornerShape(14.dp)
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                (listOf("全部") + MareaMemoryStore.categories).forEach { name ->
-                    val active = category == name
-                    Box(
-                        Modifier.padding(end = 8.dp).height(32.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(if (active) MemInk else Color(0xFFF2F2F2))
-                            .clickable { category = name }
-                            .padding(horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(name, color = if (active) Color.White else MemInk, fontSize = 12.sp)
-                    }
+    val bridge = remember {
+        MemoryJsBridge().also { b ->
+            b.openHandler = { id ->
+                mainHandler.post {
+                    MareaMemoryStore.entries.firstOrNull { it.id == id }?.let { detailEntry = it }
                 }
             }
-            Spacer(Modifier.height(14.dp))
+        }
+    }
+
+    // 首次进入：加载记忆库、把 rain.html / three.min.js 拷进私有目录、读背景图
+    LaunchedEffect(Unit) {
+        MareaMemoryStore.load(context)
+        bridge.memoriesJson = buildMemoriesJson()
+        withContext(Dispatchers.IO) {
+            runCatching { ensureMemoryWebAssets(context) }
+            val bg = runCatching { loadMemoryBgDataUrl(context) }.getOrDefault("")
+            if (bg.isNotEmpty()) bridge.backgroundDataUrl = bg
+        }
+        webReady = true
+    }
+
+    // 记忆变化时把最新列表推给页面（水珠会重新排布）
+    val snapshot = MareaMemoryStore.entries.joinToString("|") {
+        it.id + ":" + it.pinned + ":" + it.title + ":" + it.category + ":" + it.body.take(24)
+    }
+    val memJson = remember(snapshot) { buildMemoriesJson() }
+    LaunchedEffect(memJson) {
+        bridge.memoriesJson = memJson
+        webView?.evaluateJavascript("window.MAREA && window.MAREA.refreshMemories && window.MAREA.refreshMemories()", null)
+    }
+
+    val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val data = withContext(Dispatchers.IO) {
+                    runCatching { savePickedMemoryBg(context, uri) }.getOrNull().orEmpty()
+                }
+                if (data.isNotEmpty()) {
+                    bridge.backgroundDataUrl = data
+                    webView?.evaluateJavascript(
+                        "window.MAREA && window.MAREA.refreshBackground && window.MAREA.refreshBackground()",
+                        null
+                    )
+                }
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { webView?.destroy() }
+            webView = null
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color(0xFF171A20))) {
+        if (webReady) {
+            AndroidView(
+                factory = { ctx -> createMemoryWebView(ctx, bridge).also { webView = it } },
+                modifier = Modifier.fillMaxSize(),
+                update = { webView = it }
+            )
         }
 
-        if (shown.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // 顶部悬浮条
+        Row(
+            Modifier.align(Alignment.TopStart).statusBarsPadding().fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RainPill("‹ 返回") { onBack() }
+            Spacer(Modifier.weight(1f))
+            Text("记忆", color = Color.White, fontFamily = MareaSerif, fontSize = 17.sp)
+            Spacer(Modifier.weight(1f))
+            RainPill("换背景") { bgPicker.launch("image/*") }
+            Spacer(Modifier.width(6.dp))
+            RainPill("＋") {
+                editing = null
+                showEditor = true
+            }
+        }
+
+        // 底部提示
+        if (MareaMemoryStore.entries.isEmpty()) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 26.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
-                    if (all.isEmpty()) "还没有记忆。\n点右上角 ＋ 写下第一条。" else "没有符合条件的记忆。",
-                    color = MemMuted,
-                    fontSize = 13.sp,
-                    lineHeight = 22.sp,
-                    textAlign = TextAlign.Center
+                    "还没有记忆。点右上角 ＋ 写下第一条。\n写下之后，它会变成玻璃上的一颗水珠。",
+                    color = Color(0xCCFFFFFF), fontSize = 12.sp, lineHeight = 19.sp,
+                    textAlign = TextAlign.Center, fontFamily = MareaSerif
                 )
             }
         } else {
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Box(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+                contentAlignment = Alignment.Center
             ) {
-                items(shown, key = { it.id }) { entry ->
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .mareaGlass(RoundedCornerShape(18.dp))
-                            .clickable {
-                                editing = entry
-                                showEditor = true
-                            }
-                            .padding(horizontal = 14.dp, vertical = 13.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                entry.title.ifBlank { "（无标题）" },
-                                color = MemInk,
-                                fontSize = 15.sp,
-                                fontFamily = FontFamily.Serif,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1
-                            )
-                            Icon(
-                                Icons.Outlined.Star,
-                                contentDescription = "置顶",
-                                tint = if (entry.pinned) MemInk else MemFaint,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { MareaMemoryStore.togglePin(context, entry.id) }
-                                    .padding(4.dp)
-                                    .height(20.dp)
-                            )
-                        }
-                        if (entry.body.isNotBlank()) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(entry.body, color = Color(0xFF555555), fontSize = 12.5.sp, lineHeight = 19.sp, maxLines = 4)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(entry.category, color = MemMuted, fontSize = 10.sp)
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(entry.at)),
-                                color = MemFaint,
-                                fontSize = 10.sp
-                            )
-                            Spacer(Modifier.weight(1f))
-                            if (entry.pinned) Text("置顶", color = MemMuted, fontSize = 10.sp)
-                        }
-                    }
-                }
+                Text("轻点水珠，看那一颗记忆", color = Color(0x99FFFFFF), fontSize = 11.sp, fontFamily = MareaSerif)
             }
         }
+    }
+
+    // 点水珠后的记忆详情
+    detailEntry?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { detailEntry = null },
+            title = {
+                Text(entry.title.ifBlank { "（无标题）" }, color = MemInk, fontFamily = MareaSerif)
+            },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        entry.category + " · " + SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(entry.at)) + if (entry.pinned) " · 置顶" else "",
+                        color = MemMuted, fontSize = 10.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        entry.body.ifBlank { "（没有正文）" },
+                        color = Color(0xFF333333), fontSize = 13.sp, lineHeight = 21.sp,
+                        modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    editing = entry
+                    detailEntry = null
+                    showEditor = true
+                }) { Text("编辑", color = MemInk) }
+            },
+            dismissButton = {
+                TextButton(onClick = { detailEntry = null }) { Text("关闭", color = MemMuted) }
+            },
+            containerColor = Color.White
+        )
     }
 
     if (showEditor) {
@@ -221,6 +261,95 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
 }
 
 @Composable
+private fun RainPill(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x66000000))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(text, color = Color.White, fontSize = 13.sp, fontFamily = MareaSerif)
+    }
+}
+
+private fun buildMemoriesJson(): String {
+    val arr = JSONArray()
+    MareaMemoryStore.entries.forEach { e ->
+        arr.put(
+            JSONObject()
+                .put("id", e.id)
+                .put("title", e.title)
+                .put("pinned", e.pinned)
+                .put("category", e.category)
+        )
+    }
+    return arr.toString()
+}
+
+private fun ensureMemoryWebAssets(context: Context) {
+    val dir = File(context.filesDir, "memory_web").apply { mkdirs() }
+    listOf("rain.html", "three.min.js").forEach { name ->
+        val target = File(dir, name)
+        val bytes = context.assets.open("memory/$name").use { it.readBytes() }
+        if (!target.exists() || target.length() != bytes.size.toLong()) {
+            target.writeBytes(bytes)
+        }
+    }
+}
+
+private fun loadMemoryBgDataUrl(context: Context): String {
+    val f = File(context.filesDir, "memory_web/bg.jpg")
+    if (!f.exists() || f.length() == 0L) return ""
+    return "data:image/jpeg;base64," + Base64.encodeToString(f.readBytes(), Base64.NO_WRAP)
+}
+
+private fun savePickedMemoryBg(context: Context, uri: Uri): String {
+    val dir = File(context.filesDir, "memory_web").apply { mkdirs() }
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    runCatching { resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return ""
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1400) sample *= 2
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    val bmp = runCatching { resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } }.getOrNull()
+        ?: return ""
+    val out = ByteArrayOutputStream()
+    val ok = runCatching { bmp.compress(Bitmap.CompressFormat.JPEG, 86, out) }.getOrDefault(false)
+    bmp.recycle()
+    if (!ok) return ""
+    val bytes = out.toByteArray()
+    File(dir, "bg.jpg").writeBytes(bytes)
+    return "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+}
+
+private fun createMemoryWebView(context: Context, bridge: MemoryJsBridge): WebView {
+    val wv = WebView(context)
+    wv.setBackgroundColor(android.graphics.Color.parseColor("#171A20"))
+    with(wv.settings) {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        allowFileAccess = true
+        @Suppress("DEPRECATION")
+        allowFileAccessFromFileURLs = true
+        mediaPlaybackRequiresUserGesture = false
+    }
+    wv.webChromeClient = object : WebChromeClient() {
+        override fun onConsoleMessage(m: ConsoleMessage?): Boolean {
+            Log.d("MareaRain", (m?.message() ?: "") + " @" + (m?.lineNumber() ?: 0))
+            return true
+        }
+    }
+    wv.webViewClient = object : WebViewClient() {
+        override fun onPageFinished(view: WebView?, url: String?) {
+            super.onPageFinished(view, url)
+            view?.evaluateJavascript("window.MAREA && window.MAREA.refreshAll && window.MAREA.refreshAll()", null)
+        }
+    }
+    wv.addJavascriptInterface(bridge, "Android")
+    wv.loadUrl("file://" + File(context.filesDir, "memory_web/rain.html").absolutePath)
+    return wv
+}
+
+@Composable
 private fun MemoryEditorDialog(
     initial: MareaMemoryEntry?,
     onDismiss: () -> Unit,
@@ -232,7 +361,7 @@ private fun MemoryEditorDialog(
     var category by remember { mutableStateOf(initial?.category ?: "生活") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "新增记忆" else "编辑记忆", color = MemInk, fontFamily = FontFamily.Serif) },
+        title = { Text(if (initial == null) "新增记忆" else "编辑记忆", color = MemInk, fontFamily = MareaSerif) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 OutlinedTextField(
