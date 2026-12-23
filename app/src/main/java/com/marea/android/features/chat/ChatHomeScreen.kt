@@ -108,6 +108,7 @@ import java.net.URL
 import java.util.UUID
 
 internal data class ChatQuote(val name: String, val text: String)
+internal data class ChatToolStep(val title: String, val subtitle: String, val lines: List<String> = emptyList())
 internal data class ChatMessage(
     val id: String,
     val text: String,
@@ -121,7 +122,8 @@ internal data class ChatMessage(
     val links: List<ChatLink> = emptyList(),
     val imageUris: List<String> = emptyList(),
     val quote: ChatQuote? = null,
-    val interrupted: Boolean = false
+    val interrupted: Boolean = false,
+    val steps: List<ChatToolStep> = emptyList()
 ) {
     fun images(): List<String> = imageUris.filter { it.isNotBlank() }.ifEmpty { listOfNotNull(imageUri?.takeIf { it.isNotBlank() }) }
 }
@@ -684,6 +686,17 @@ private fun readChatMessages(raw: String): List<ChatMessage> = runCatching {
                 buildList { for (k in 0 until arr.length()) { val u = arr.optString(k); if (u.isNotBlank()) add(u) } }
             }.getOrDefault(emptyList()).ifEmpty { listOfNotNull(imageUri) }
             val quote = item.optString("quoteText").takeIf { it.isNotBlank() }?.let { ChatQuote(item.optString("quoteName"), it) }
+            val steps = runCatching {
+                val arr = item.optJSONArray("steps") ?: JSONArray()
+                buildList {
+                    for (k in 0 until arr.length()) {
+                        val o = arr.optJSONObject(k) ?: continue
+                        val la = o.optJSONArray("l") ?: JSONArray()
+                        val lines = buildList { for (j in 0 until la.length()) add(la.optString(j)) }
+                        add(ChatToolStep(o.optString("t"), o.optString("s"), lines))
+                    }
+                }
+            }.getOrDefault(emptyList())
             val atts = runCatching {
                 val arr = item.optJSONArray("attachments") ?: JSONArray()
                 buildList {
@@ -717,7 +730,8 @@ private fun readChatMessages(raw: String): List<ChatMessage> = runCatching {
                 links = lks,
                 imageUris = imageUris,
                 quote = quote,
-                                interrupted = item.optBoolean("interrupted", false)
+                interrupted = item.optBoolean("interrupted", false),
+                steps = steps
             ))
         }
     }
@@ -760,6 +774,11 @@ private fun MareaMessageBlock(
         if (!plain) {
             MareaDashedDivider(meta.lineColor)
             Spacer(Modifier.height(7.dp))
+        }
+        if (message.steps.isNotEmpty()) {
+            Column(Modifier.padding(bottom = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                message.steps.forEach { step -> MareaStepRow(step) }
+            }
         }
         message.quote?.let { q ->
             MareaQuoteBlock(q)
@@ -1351,7 +1370,13 @@ internal object MareaChatRuntime {
             msg.links.forEach { l -> links.put(JSONObject().put("url", l.url).put("title", l.title).put("desc", l.desc)) }
             val imgArr = JSONArray()
             msg.images().forEach { imgArr.put(it) }
-            array.put(JSONObject().put("id", msg.id).put("text", msg.text).put("fromUser", msg.fromUser).put("at", msg.at).put("isError", msg.isError).put("reasoning", msg.reasoning ?: "").put("usage", msg.usage ?: "").put("imageUri", msg.imageUri ?: "").put("imageUris", imgArr).put("attachments", files).put("links", links).put("quoteName", msg.quote?.name ?: "").put("quoteText", msg.quote?.text ?: "").put("interrupted", msg.interrupted))
+            val stepsArr = JSONArray()
+            msg.steps.forEach { st ->
+                val ls = JSONArray()
+                st.lines.forEach { ls.put(it) }
+                stepsArr.put(JSONObject().put("t", st.title).put("s", st.subtitle).put("l", ls))
+            }
+            array.put(JSONObject().put("id", msg.id).put("text", msg.text).put("fromUser", msg.fromUser).put("at", msg.at).put("isError", msg.isError).put("reasoning", msg.reasoning ?: "").put("usage", msg.usage ?: "").put("imageUri", msg.imageUri ?: "").put("imageUris", imgArr).put("steps", stepsArr).put("attachments", files).put("links", links).put("quoteName", msg.quote?.name ?: "").put("quoteText", msg.quote?.text ?: "").put("interrupted", msg.interrupted))
         }
         prefs(context).edit().putString("messages", array.toString()).apply()
     }
@@ -1430,9 +1455,25 @@ internal object MareaChatRuntime {
                         val q = parsed.searchQuery
                         handler.post {
                             val i = messages.indexOfFirst { it.id == id }
-                            if (i >= 0) messages[i] = messages[i].copy(text = "正在联网查：" + q)
+                            if (i >= 0) messages[i] = messages[i].copy(
+                                text = "正在联网查：" + q,
+                                steps = messages[i].steps + ChatToolStep("联网搜索", "搜「" + q + "」· 搜索中…", emptyList())
+                            )
                         }
                         val hits = withContext(Dispatchers.IO) { MareaWebSearch.search(q) }
+                        handler.post {
+                            val i = messages.indexOfFirst { it.id == id }
+                            if (i >= 0) {
+                                val stepLines = hits.map { h -> h.title + "\n" + h.url }
+                                messages[i] = messages[i].copy(
+                                    steps = messages[i].steps.map { st ->
+                                        if (st.title == "联网搜索" && st.subtitle.startsWith("搜「" + q + "」") && st.lines.isEmpty())
+                                            st.copy(subtitle = "搜「" + q + "」· " + hits.size + " 条结果", lines = stepLines)
+                                        else st
+                                    }
+                                )
+                            }
+                        }
                         val block = if (hits.isEmpty()) "（这次没搜到结果，直接回答或直说没查到，不要再输出 [SEARCH]）" else MareaWebSearch.formatForPrompt(hits)
                         sysPrompt = baseSystem + "\n\n【系统已替你联网，搜索「" + q + "」的结果】\n" + block +
                             "\n请据此直接回答；不要再输出 [SEARCH]；引用来源用 [LINK url=\"...\" title=\"...\"]。"
@@ -1462,6 +1503,7 @@ internal object MareaChatRuntime {
                         android.media.RingtoneManager.getRingtone(appContext, uri)?.play()
                     }
                 }
+                scope.launch { runCatching { MareaMemoryAuto.maybeArchive(appContext) } }
             } catch (ce: CancellationException) {
                 streamFinished = true
                 if (placeholderId == id) {
@@ -1497,6 +1539,12 @@ internal object MareaChatRuntime {
                 }
             }
         }
+    }
+
+    fun deliverProactive(context: Context, text: String, at: Long = System.currentTimeMillis()) {
+        ensureLoaded(context)
+        messages.add(ChatMessage(UUID.randomUUID().toString(), text, false, at = at))
+        save(context)
     }
 
     fun clear(context: Context) {
@@ -1600,5 +1648,47 @@ private fun MareaSmallAction(label: String, onClick: () -> Unit) {
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 5.dp)
     ) {
         Text(label, fontSize = 11.sp, color = Color(0xFF4A4A4A), fontFamily = MareaSerif)
+    }
+}
+
+@Composable
+private fun MareaStepRow(step: ChatToolStep) {
+    var open by remember(step) { mutableStateOf(false) }
+    Column(
+        Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x0F000000))
+            .clickable { if (step.lines.isNotEmpty()) open = !open }
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(step.title, fontSize = 11.sp, color = Color(0xFF6E6E6E), fontFamily = MareaSerif)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                step.subtitle,
+                fontSize = 11.sp,
+                color = Color(0xFF8C8C8C),
+                modifier = Modifier.weight(1f, fill = false),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (step.lines.isNotEmpty()) {
+                Spacer(Modifier.width(4.dp))
+                Text(if (open) "▴" else "▾", fontSize = 10.sp, color = Color(0xFF9A9A9A))
+            }
+        }
+        if (open && step.lines.isNotEmpty()) {
+            Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)) {
+                step.lines.forEach { line ->
+                    Text(
+                        line,
+                        fontSize = 10.sp,
+                        color = Color(0xFF7A7A7A),
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
+            }
+        }
     }
 }
