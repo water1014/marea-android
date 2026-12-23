@@ -74,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.glass.mareaGlass
 import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaEditorPage
+import com.marea.android.design.MareaEditorField
 import com.marea.android.design.MareaDialogAction
 import com.marea.android.design.MareaDialogField
 import com.marea.android.design.MareaDialogChip
@@ -517,25 +519,21 @@ private fun MomentComposer(initial: Moment?, myName: String, partnerName: String
             image = uri.toString()
         }
     }
-    MareaDialogFrame(
-        if (initial == null) "新动态" else "编辑动态",
-        onDismiss,
-        actions = {
-            MareaDialogAction("取消", MareaDialogMuted, onDismiss)
-            MareaDialogAction(if (initial == null) "发布" else "保存", MareaDialogInk) {
-                if (text.isNotBlank() || image != null) onPublish(text.trim(), image, author)
-            }
-        }
+    MareaEditorPage(
+        title = if (initial == null) "新动态" else "编辑动态",
+        onCancel = onDismiss,
+        actionLabel = if (initial == null) "发布" else "保存",
+        onAction = { if (text.isNotBlank() || image != null) onPublish(text.trim(), image, author) }
     ) {
         Column(Modifier.fillMaxWidth()) {
-            MareaDialogField(text, { text = it }, placeholder = "分享新鲜事…", minHeight = 110.dp)
-            Spacer(Modifier.height(10.dp))
+            MareaEditorField(text, { text = it }, placeholder = "分享新鲜事…", minHeight = 160.dp, fontSize = 16.sp, lineHeight = 26.sp)
+            Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("me" to myName, "partner" to partnerName).forEach { (key, label) ->
                     MareaDialogChip(label, author == key, { author = key }, Modifier.weight(1f))
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MareaDialogAction(if (image == null) "添加图片" else "换一张", MareaDialogInk) { picker.launch(arrayOf("image/*")) }
                 if (image != null) {
@@ -544,7 +542,7 @@ private fun MomentComposer(initial: Moment?, myName: String, partnerName: String
                         Image(
                             bitmap.asImageBitmap(),
                             contentDescription = null,
-                            modifier = Modifier.padding(start = 4.dp).size(44.dp).clip(RoundedCornerShape(8.dp)),
+                            modifier = Modifier.padding(start = 4.dp).size(48.dp).clip(RoundedCornerShape(8.dp)),
                             contentScale = ContentScale.Crop
                         )
                     }
