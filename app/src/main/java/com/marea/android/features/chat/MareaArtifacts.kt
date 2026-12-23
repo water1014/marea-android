@@ -263,6 +263,70 @@ object MareaChatArtifacts {
     fun readText(path: String, limit: Int = 200_000): String = runCatching {
         File(path).readText(Charsets.UTF_8).take(limit)
     }.getOrDefault("")
+    /** 文档拆字：txt/md 直接读，docx 解 zip 里的 word/document.xml，老 .doc 尽力从二进制里捞。 */
+    fun readableText(path: String, name: String, mime: String, limit: Int = 4000): String {
+        val f = runCatching { File(path) }.getOrNull() ?: return ""
+        if (!f.exists()) return ""
+        val lower = name.lowercase(Locale.US)
+        val isDoc = lower.endsWith(".doc") || lower.endsWith(".docx")
+        if (isDoc) {
+            docxText(f, limit)?.takeIf { it.isNotBlank() }?.let { return it }
+            if (lower.endsWith(".doc")) docText(f, limit).takeIf { it.isNotBlank() }?.let { return it }
+        }
+        if (isTextMime(mime)) return readText(path, limit).trim()
+        return ""
+    }
+    private fun unescapeXml(s: String): String = s
+        .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+        .replace("&quot;", "\"").replace("&apos;", "'")
+    private fun docxText(file: File, limit: Int): String? = runCatching {
+        java.util.zip.ZipFile(file).use { zip ->
+            val entry = zip.getEntry("word/document.xml") ?: return@use null
+            val xml = zip.getInputStream(entry).bufferedReader().use { it.readText() }
+            val out = StringBuilder()
+            var i = 0
+            while (i < xml.length && out.length < limit) {
+                val a = xml.indexOf("<w:t>", i)
+                val b = xml.indexOf("<w:t ", i)
+                val t = listOf(a, b).filter { it >= 0 }.minOrNull() ?: break
+                val gt = xml.indexOf('>', t)
+                if (gt < 0) break
+                val end = xml.indexOf("</w:t>", gt)
+                if (end < 0) break
+                out.append(unescapeXml(xml.substring(gt + 1, end)))
+                val nextTag = xml.indexOf("<w:", end + 6)
+                if (nextTag > 0) {
+                    val chunk = xml.substring(end, nextTag)
+                    if (chunk.contains("</w:p>")) out.append('\n')
+                    else if (chunk.contains("<w:tab/>") || chunk.contains("<w:br/>")) out.append(' ')
+                } else out.append('\n')
+                i = end + 6
+            }
+            out.toString().trim().take(limit)
+        }
+    }.getOrNull()
+    private fun docText(file: File, limit: Int): String = runCatching {
+        val bytes = file.readBytes()
+        if (bytes.size > 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()) {
+            docxText(file, limit) ?: ""
+        } else {
+            val out = StringBuilder()
+            val run = StringBuilder()
+            var i = 0
+            while (i + 1 < bytes.size && out.length < limit) {
+                val c = ((bytes[i + 1].toInt() and 0xFF) shl 8) or (bytes[i].toInt() and 0xFF)
+                val ok = c in 0x20..0x7E || c in 0x4E00..0x9FFF || c in 0x3000..0x303F || c in 0xFF00..0xFFEF || c == 0x000D || c == 0x000A
+                if (ok) run.append(if (c == 0x000D || c == 0x000A) '\n' else c.toChar())
+                else {
+                    if (run.length >= 2) { out.append(run); out.append('\n') }
+                    run.setLength(0)
+                }
+                i += 2
+            }
+            if (run.length >= 2) out.append(run)
+            out.toString().trim().take(limit)
+        }
+    }.getOrDefault("")
     fun humanSize(bytes: Long): String = when {
         bytes < 1024 -> "$bytes B"
         bytes < 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
