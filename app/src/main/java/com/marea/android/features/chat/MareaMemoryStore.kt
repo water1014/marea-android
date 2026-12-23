@@ -20,7 +20,7 @@ object MareaMemoryStore {
     private const val PREFS = "marea_memory"
     private const val KEY = "entries"
     val entries = mutableStateListOf<MareaMemoryEntry>()
-    val categories = listOf("关系", "关键", "生活", "纪念日")
+    val categories = listOf("关系", "关键", "生活", "纪念日", "自动")
     private var loaded = false
 
     fun load(context: Context) {
