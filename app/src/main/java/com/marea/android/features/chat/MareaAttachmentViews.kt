@@ -100,7 +100,7 @@ fun MareaLinkCard(link: ChatLink, modifier: Modifier = Modifier, onClick: () -> 
 @Composable
 fun MareaAttachmentViewer(att: ChatFileAttachment, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val content = remember(att.path) { MareaChatArtifacts.readText(att.path) }
+    val content = remember(att.path) { MareaChatArtifacts.readableText(att.path, att.name, att.mime, 200_000) }
     val isWeb = MareaChatArtifacts.isWebMime(att.mime, att.name)
     val isText = MareaChatArtifacts.isTextMime(att.mime)
     androidx.compose.ui.window.Dialog(
