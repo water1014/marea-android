@@ -76,6 +76,7 @@ import com.marea.android.design.glass.mareaGlass
 import com.marea.android.design.MareaDialogFrame
 import com.marea.android.design.MareaEditorPage
 import com.marea.android.design.MareaEditorField
+import com.marea.android.design.MareaEditorLabel
 import com.marea.android.design.MareaDialogAction
 import com.marea.android.design.MareaDialogField
 import com.marea.android.design.MareaDialogChip
@@ -523,17 +524,19 @@ private fun MomentComposer(initial: Moment?, myName: String, partnerName: String
         title = if (initial == null) "新动态" else "编辑动态",
         onCancel = onDismiss,
         actionLabel = if (initial == null) "发布" else "保存",
-        onAction = { if (text.isNotBlank() || image != null) onPublish(text.trim(), image, author) }
+        onAction = { if (text.isNotBlank() || image != null) onPublish(text.trim(), image, author) },
+        footer = "发出来，就会留在「动态」里。"
     ) {
         Column(Modifier.fillMaxWidth()) {
-            MareaEditorField(text, { text = it }, placeholder = "分享新鲜事…", minHeight = 160.dp, fontSize = 16.sp, lineHeight = 26.sp)
-            Spacer(Modifier.height(18.dp))
+            MareaEditorField(text, { text = it }, placeholder = "此刻想说什么…", minHeight = 180.dp, fontSize = 16.sp, lineHeight = 26.sp, label = "内容")
+            Spacer(Modifier.height(20.dp))
+            MareaEditorLabel("署名")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("me" to myName, "partner" to partnerName).forEach { (key, label) ->
                     MareaDialogChip(label, author == key, { author = key }, Modifier.weight(1f))
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MareaDialogAction(if (image == null) "添加图片" else "换一张", MareaDialogInk) { picker.launch(arrayOf("image/*")) }
                 if (image != null) {
