@@ -1,11 +1,14 @@
 package com.marea.android.features.chat
 
 import android.content.Context
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,11 +28,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,7 +51,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -58,183 +75,276 @@ private val PaperBody = Color(0xFF4A4A4A)
 private val PaperMuted = Color(0xFF9A9A9A)
 private val PaperFaint = Color(0xFFC4C4C4)
 private val PaperLine = Color(0xFFEDEDED)
+private val PaperBorder = Color(0xFFE4E4E4)
 
-/** 记忆页 · 信笺风：纯白纸面 + 衬线字，左边日期栏、中间细竖线，一条记忆一封短简。 */
+/** 记忆页 · 参考「记忆库」档案风：顶部资料条、记忆篇章（叠放磁盘线稿）、分类档案格、档案列表。 */
 @Composable
 fun MareaMemoryScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { MareaMemoryStore.load(context) }
+    val profile = remember { context.getSharedPreferences("marea_profile", Context.MODE_PRIVATE) }
+    val leftName = profile.getString("left_name", null)?.ifBlank { "淼淼" } ?: "淼淼"
+    val rightName = profile.getString("right_name", null)?.ifBlank { "宋祁" } ?: "宋祁"
+
+    LaunchedEffect(Unit) {
+        MareaMemoryStore.load(context)
+        MareaMemoryAuto.loadPending(context)
+    }
+
     var query by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("全部") }
+    var showSearch by remember { mutableStateOf(false) }
+    var chapter by remember { mutableStateOf("全部") }
+    var onlyPinned by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<MareaMemoryEntry?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var showPending by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { MareaMemoryAuto.loadPending(context) }
 
     val all = MareaMemoryStore.entries
+    val pinnedCount = all.count { it.pinned }
+    val chapters = listOf("全部") + MareaMemoryStore.categories
+    val chapterIndex = chapters.indexOf(chapter).coerceAtLeast(0)
+
     val shown = all.filter { entry ->
-        (category == "全部" || entry.category == category) &&
+        (chapter == "全部" || entry.category == chapter) &&
+            (!onlyPinned || entry.pinned) &&
             (query.isBlank() || entry.title.contains(query.trim(), true) || entry.body.contains(query.trim(), true))
     }
-    val pinned = shown.filter { it.pinned }
-    val normal = shown.filter { !it.pinned }
 
-    Box(Modifier.fillMaxSize().background(Color.White)) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            // 顶部：返回 / 写一条
-            Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = onBack,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) { Text("‹ 返回", color = PaperInk, fontSize = 14.sp, fontFamily = MareaSerif) }
-                Spacer(Modifier.weight(1f))
-                TextButton(
-                    onClick = { editing = null; showEditor = true },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) { Text("＋ 写一条", color = PaperInk, fontSize = 14.sp, fontFamily = MareaSerif) }
-            }
+    fun countOf(name: String): Int =
+        if (name == "全部") all.size else all.count { it.category == name }
 
-            // 大标题
-            Column(Modifier.padding(horizontal = 24.dp)) {
-                Text("记忆", color = PaperInk, fontSize = 34.sp, fontFamily = MareaSerif, letterSpacing = 1.sp)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "MEMORIES  ·  " + all.size + " 条  ·  置顶 " + all.count { it.pinned } + " 条",
-                    color = PaperMuted, fontSize = 9.5.sp, letterSpacing = 2.sp, fontFamily = MareaSerif
-                )
-            }
-            Spacer(Modifier.height(16.dp))
+    Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding()) {
+        // 顶栏：<  名字 ∞ 名字  搜索
+        Row(
+            Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(42.dp).clickable(onClick = onBack),
+                contentAlignment = Alignment.Center
+            ) { Text("〈", color = PaperInk, fontSize = 20.sp, fontFamily = MareaSerif) }
+            Spacer(Modifier.weight(1f))
+            Text(
+                leftName + " ∞ " + rightName,
+                color = PaperInk, fontSize = 15.sp, fontFamily = MareaSerif, fontWeight = FontWeight.Medium
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(42.dp).clickable {
+                    showSearch = !showSearch
+                    if (!showSearch) query = ""
+                },
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Filled.Search, contentDescription = "搜索", tint = PaperInk, modifier = Modifier.size(19.dp)) }
+        }
 
-            if (MareaMemoryAuto.pending.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 12.dp)
-                        .clip(RoundedCornerShape(12.dp)).background(Color(0xFFF6F6F6))
-                        .clickable { showPending = true }.padding(horizontal = 14.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "新摘了 " + MareaMemoryAuto.pending.size + " 条，待你确认",
-                        color = PaperInk, fontSize = 12.5.sp, fontFamily = MareaSerif,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text("看看 ›", color = PaperMuted, fontSize = 12.sp, fontFamily = MareaSerif)
-                }
-            }
-
-            // 搜索：只有一条底线
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.weight(1f)) {
+        if (showSearch) {
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                Box(Modifier.fillMaxWidth().height(34.dp)) {
                     if (query.isEmpty()) {
-                        Text("搜一搜", color = PaperFaint, fontSize = 13.sp, fontFamily = MareaSerif)
+                        Text("搜记忆…", color = PaperFaint, fontSize = 13.sp, fontFamily = MareaSerif, modifier = Modifier.align(Alignment.CenterStart))
                     }
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().align(Alignment.CenterStart),
                         singleLine = true,
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(PaperInk),
                         textStyle = TextStyle(fontSize = 13.sp, color = PaperInk, fontFamily = MareaSerif)
                     )
                 }
-                if (query.isNotEmpty()) {
-                    Text(
-                        "✕",
-                        color = PaperMuted,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(start = 8.dp, end = 2.dp).clickable { query = "" }.padding(4.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Box(Modifier.padding(horizontal = 24.dp).fillMaxWidth().height(1.dp).background(PaperLine))
-
-            // 分类：文字页签 + 一条短下划线
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                (listOf("全部") + MareaMemoryStore.categories).forEach { name ->
-                    val active = category == name
-                    Column(
-                        Modifier.clickable { category = name },
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            name,
-                            color = if (active) PaperInk else PaperMuted,
-                            fontSize = 13.sp,
-                            fontFamily = MareaSerif,
-                            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Box(
-                            Modifier.width(if (active) 18.dp else 0.dp).height(1.5.dp)
-                                .background(if (active) PaperInk else Color.Transparent)
-                        )
-                    }
-                }
-            }
-
-            // 列表
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 110.dp)
-            ) {
-                if (shown.isEmpty()) {
-                    item {
-                        Column(
-                            Modifier.fillMaxWidth().padding(top = 96.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("—", color = Color(0xFFDADADA), fontSize = 18.sp)
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                if (all.isEmpty()) "还没有记忆。\n写下第一条，留在纸页上。" else "没有符合的记忆。",
-                                color = PaperMuted, fontSize = 13.sp, fontFamily = MareaSerif,
-                                lineHeight = 22.sp, textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-                if (pinned.isNotEmpty()) {
-                    item { SectionLabel("置顶", "PINNED") }
-                    items(pinned, key = { it.id }) { entry ->
-                        MemoryLetterRow(
-                            entry = entry,
-                            onOpen = { editing = entry; showEditor = true },
-                            onTogglePin = { MareaMemoryStore.togglePin(context, entry.id) }
-                        )
-                    }
-                }
-                if (normal.isNotEmpty()) {
-                    item { SectionLabel(if (pinned.isEmpty()) "所有记忆" else "全部", "ALL") }
-                    items(normal, key = { it.id }) { entry ->
-                        MemoryLetterRow(
-                            entry = entry,
-                            onOpen = { editing = entry; showEditor = true },
-                            onTogglePin = { MareaMemoryStore.togglePin(context, entry.id) }
-                        )
-                    }
-                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(PaperLine))
+                Spacer(Modifier.height(6.dp))
             }
         }
 
-        // 右下角写一条
-        Box(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 22.dp, bottom = 22.dp)
-                .size(52.dp).clip(CircleShape).background(Color(0xFF141414))
-                .clickable { editing = null; showEditor = true },
-            contentAlignment = Alignment.Center
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 40.dp)
         ) {
-            Text("＋", color = Color.White, fontSize = 24.sp, fontFamily = MareaSerif)
+            // 统计胶囊
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp)
+                        .height(42.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, PaperBorder, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StatCell("篇章", String.format("%02d", chapters.size), Modifier.weight(1f))
+                    Box(Modifier.width(1.dp).height(14.dp).background(Color(0xFFE9E9E9)))
+                    StatCell("档案", String.format("%02d", all.size), Modifier.weight(1f))
+                    Box(Modifier.width(1.dp).height(14.dp).background(Color(0xFFE9E9E9)))
+                    StatCell("永远记住", String.format("%02d", pinnedCount), Modifier.weight(1.2f))
+                }
+            }
+
+            // 记忆篇章
+            item {
+                SectionHeader(
+                    "记忆篇章",
+                    right = String.format("%02d / %02d", chapterIndex + 1, chapters.size),
+                    trailing = {
+                        Text(
+                            "＋", color = PaperInk, fontSize = 18.sp, fontFamily = MareaSerif,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                .clickable { editing = null; showEditor = true }.padding(horizontal = 4.dp)
+                        )
+                    }
+                )
+            }
+            item {
+                ChapterFrame(
+                    title = if (chapter == "全部") "全部记忆" else chapter,
+                    count = countOf(chapter),
+                    modifier = Modifier.padding(horizontal = 18.dp)
+                )
+            }
+            // 刻度条 + 左右翻篇章
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "‹", color = PaperMuted, fontSize = 18.sp, fontFamily = MareaSerif,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                            chapter = chapters[(chapterIndex - 1 + chapters.size) % chapters.size]
+                        }.padding(horizontal = 10.dp, vertical = 2.dp)
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        RulerTicks(Modifier.width(170.dp).height(9.dp))
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            (if (chapter == "全部") "全部" else chapter) + " · " + String.format("%02d", countOf(chapter)) + " 条",
+                            color = PaperInk, fontSize = 12.sp, fontFamily = MareaSerif
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "›", color = PaperMuted, fontSize = 18.sp, fontFamily = MareaSerif,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                            chapter = chapters[(chapterIndex + 1) % chapters.size]
+                        }.padding(horizontal = 10.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            // 记忆档案 2x2 + 两张宽卡
+            item { SectionHeader("记忆档案", right = String.format("%02d", all.size)) }
+            item {
+                val cats = listOf("关系", "关键", "生活", "纪念日")
+                val icons = mapOf(
+                    "关系" to Icons.Filled.Favorite,
+                    "关键" to Icons.Filled.Star,
+                    "生活" to Icons.Filled.Home,
+                    "纪念日" to Icons.Filled.DateRange
+                )
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp)
+                        .clip(RoundedCornerShape(16.dp)).border(1.dp, PaperBorder, RoundedCornerShape(16.dp))
+                ) {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        ArchiveCell(cats[0], countOf(cats[0]), icons[cats[0]]!!, chapter == cats[0], Modifier.weight(1f)) { chapter = cats[0]; onlyPinned = false }
+                        Box(Modifier.width(1.dp).fillMaxHeight().background(PaperLine))
+                        ArchiveCell(cats[1], countOf(cats[1]), icons[cats[1]]!!, chapter == cats[1], Modifier.weight(1f)) { chapter = cats[1]; onlyPinned = false }
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(PaperLine))
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        ArchiveCell(cats[2], countOf(cats[2]), icons[cats[2]]!!, chapter == cats[2], Modifier.weight(1f)) { chapter = cats[2]; onlyPinned = false }
+                        Box(Modifier.width(1.dp).fillMaxHeight().background(PaperLine))
+                        ArchiveCell(cats[3], countOf(cats[3]), icons[cats[3]]!!, chapter == cats[3], Modifier.weight(1f)) { chapter = cats[3]; onlyPinned = false }
+                    }
+                }
+            }
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    WideCard(
+                        title = "自动归档", sub = "它摘的 · 已入库",
+                        count = countOf("自动"), active = chapter == "自动", modifier = Modifier.weight(1f)
+                    ) { chapter = "自动"; onlyPinned = false }
+                    WideCard(
+                        title = "待确认", sub = "看过再留下",
+                        count = MareaMemoryAuto.pending.size, active = false, modifier = Modifier.weight(1f)
+                    ) { showPending = true }
+                }
+            }
+
+            // 记忆管理
+            item {
+                SectionHeader(
+                    "记忆管理",
+                    right = String.format("%02d", all.size) + " · 置顶 " + String.format("%02d", pinnedCount)
+                )
+            }
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(42.dp)
+                        .clip(RoundedCornerShape(14.dp)).border(1.dp, PaperBorder, RoundedCornerShape(14.dp)),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BottomCell("全部 " + String.format("%02d", all.size), true, Modifier.weight(1f)) {
+                        chapter = "全部"; onlyPinned = false
+                    }
+                    Box(Modifier.width(1.dp).height(16.dp).background(Color(0xFFE9E9E9)))
+                    BottomCell("置顶 " + String.format("%02d", pinnedCount), onlyPinned, Modifier.weight(1f)) {
+                        onlyPinned = !onlyPinned
+                        if (onlyPinned) chapter = "全部"
+                    }
+                    Box(Modifier.width(1.dp).height(16.dp).background(Color(0xFFE9E9E9)))
+                    BottomCell("＋ 写一条", false, Modifier.weight(1f)) {
+                        editing = null; showEditor = true
+                    }
+                }
+            }
+
+            if (MareaMemoryAuto.pending.isNotEmpty()) {
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 12.dp)
+                            .clip(RoundedCornerShape(12.dp)).background(Color(0xFFF6F6F6))
+                            .clickable { showPending = true }.padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "新摘了 " + MareaMemoryAuto.pending.size + " 条，待你确认",
+                            color = PaperInk, fontSize = 12.5.sp, fontFamily = MareaSerif,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text("看看 ›", color = PaperMuted, fontSize = 12.sp, fontFamily = MareaSerif)
+                    }
+                }
+            }
+
+            // 本篇章列表
+            item { SectionHeader("本篇章", right = String.format("%02d", shown.size) + " 条") }
+            if (shown.isEmpty()) {
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().padding(top = 48.dp, bottom = 30.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("—", color = Color(0xFFDADADA), fontSize = 18.sp)
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            if (all.isEmpty()) "还没有记忆。\n点「＋ 写一条」，留在档案里。" else "这里还没有档案。",
+                            color = PaperMuted, fontSize = 13.sp, fontFamily = MareaSerif,
+                            lineHeight = 22.sp, textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                items(shown, key = { it.id }) { entry ->
+                    MemoryLetterRow(
+                        entry = entry,
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                        onOpen = { editing = entry; showEditor = true },
+                        onTogglePin = { MareaMemoryStore.togglePin(context, entry.id) }
+                    )
+                }
+            }
         }
     }
 
@@ -254,7 +364,6 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                     list.forEach { item ->
                         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                             Text(item.title.ifBlank { "（无标题）" }, color = PaperInk, fontSize = 14.sp, fontFamily = MareaSerif)
-
                             Spacer(Modifier.height(4.dp))
                             Text(item.body, color = PaperBody, fontSize = 12.5.sp, lineHeight = 19.sp, fontFamily = MareaSerif)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -320,34 +429,235 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
 }
 
 @Composable
-private fun SectionLabel(cn: String, en: String) {
+private fun StatCell(label: String, value: String, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = PaperMuted, fontSize = 11.sp, fontFamily = MareaSerif)
+        Spacer(Modifier.width(5.dp))
+        Text(value, color = PaperInk, fontSize = 13.sp, fontFamily = MareaSerif, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun SectionHeader(
+    title: String,
+    right: String? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(cn, color = PaperMuted, fontSize = 10.sp, fontFamily = MareaSerif, letterSpacing = 1.sp)
+        Box(Modifier.width(3.dp).height(13.dp).background(PaperInk))
         Spacer(Modifier.width(6.dp))
-        Text(en, color = PaperFaint, fontSize = 8.sp, letterSpacing = 2.sp)
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.weight(1f).height(1.dp).background(PaperLine))
+        Text(title, color = PaperInk, fontSize = 13.sp, fontFamily = MareaSerif, fontWeight = FontWeight.Medium)
+        Text(" ›", color = PaperMuted, fontSize = 12.sp)
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier.weight(1f).height(1.dp).drawBehind {
+                drawLine(
+                    color = Color(0xFFCFCFCF),
+                    start = Offset(0f, size.height / 2f),
+                    end = Offset(size.width, size.height / 2f),
+                    strokeWidth = 1.4f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 6f), 0f)
+                )
+            }
+        )
+        if (right != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(right, color = PaperMuted, fontSize = 11.sp, fontFamily = MareaSerif, letterSpacing = 1.sp)
+        }
+        trailing?.let {
+            Spacer(Modifier.width(4.dp))
+            it()
+        }
+    }
+}
+
+/** 记忆篇章：左侧叠小卡 + 右侧叠大卡（线稿风），大卡上写篇章名。 */
+@Composable
+private fun ChapterFrame(title: String, count: Int, modifier: Modifier = Modifier) {
+    BoxWithConstraints(
+        modifier.fillMaxWidth().height(206.dp)
+            .clip(RoundedCornerShape(6.dp)).border(1.dp, Color(0xFFECECEC), RoundedCornerShape(6.dp))
+    ) {
+        val w = maxWidth
+        val h = maxHeight
+        Canvas(Modifier.fillMaxSize()) {
+            val ink = PaperInk
+            val pw = size.width
+            val ph = size.height
+            // 左侧小叠卡
+            val sw = pw * 0.16f
+            val sh = ph * 0.34f
+            for (i in 3 downTo 0) {
+                val cx = pw * 0.16f + i * sw * 0.30f
+                val cy = ph * 0.62f + i * sh * 0.16f
+                drawRoundRect(
+                    color = ink.copy(alpha = if (i == 0) 0.95f else 0.55f - i * 0.10f),
+                    topLeft = Offset(cx - sw / 2, cy - sh / 2),
+                    size = Size(sw, sh),
+                    cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+                    style = Stroke(width = 1.4.dp.toPx())
+                )
+                drawRect(
+                    color = ink.copy(alpha = if (i == 0) 0.9f else 0.4f),
+                    topLeft = Offset(cx - sw * 0.32f, cy - sh * 0.26f),
+                    size = Size(sw * 0.26f, sh * 0.18f)
+                )
+            }
+            // 右侧大叠卡
+            val lw = pw * 0.34f
+            val lh = ph * 0.46f
+            for (i in 4 downTo 0) {
+                val cx = pw * 0.60f + i * lw * 0.14f
+                val cy = ph * 0.44f + i * lh * 0.13f
+                drawRoundRect(
+                    color = ink.copy(alpha = if (i == 0) 1f else 0.55f - i * 0.08f),
+                    topLeft = Offset(cx - lw / 2, cy - lh / 2),
+                    size = Size(lw, lh),
+                    cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
+                    style = Stroke(width = (if (i == 0) 1.8f else 1.3f).dp.toPx())
+                )
+                if (i == 0) {
+                    drawRect(
+                        color = ink,
+                        topLeft = Offset(cx - lw * 0.30f, cy - lh * 0.28f),
+                        size = Size(lw * 0.22f, lh * 0.20f)
+                    )
+                }
+            }
+        }
+        // 大卡上的篇章名
+        Column(
+            Modifier.align(Alignment.TopStart)
+                .offset(x = w * 0.505f, y = h * 0.435f)
+                .width(w * 0.26f),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                title, color = PaperInk, fontSize = 11.sp, fontFamily = MareaSerif,
+                maxLines = 2, textAlign = TextAlign.Center, lineHeight = 14.sp,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(String.format("%02d", count) + " 条", color = PaperMuted, fontSize = 8.5.sp, fontFamily = MareaSerif)
+        }
+    }
+}
+
+@Composable
+private fun RulerTicks(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val cy = size.height
+        for (i in 0..40) {
+            val x = size.width * i / 40f
+            val th = if (i % 5 == 0) size.height else size.height * 0.45f
+            drawLine(Color(0xFFBDBDBD), Offset(x, cy - th), Offset(x, cy), strokeWidth = 1f)
+        }
+        drawLine(Color(0xFF9A9A9A), Offset(0f, cy), Offset(size.width, cy), strokeWidth = 1f)
+    }
+}
+
+@Composable
+private fun ArchiveCell(
+    name: String,
+    count: Int,
+    icon: ImageVector,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier.clickable(onClick = onClick).padding(vertical = 14.dp).padding(start = 10.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(32.dp).drawBehind {
+                val c = if (active) PaperInk else Color(0xFF555555)
+                val l = 6.dp.toPx()
+                val st = 1.3.dp.toPx()
+                drawLine(c, Offset(0f, 0f), Offset(l, 0f), st)
+                drawLine(c, Offset(0f, 0f), Offset(0f, l), st)
+                drawLine(c, Offset(size.width, 0f), Offset(size.width - l, 0f), st)
+                drawLine(c, Offset(size.width, 0f), Offset(size.width, l), st)
+                drawLine(c, Offset(0f, size.height), Offset(l, size.height), st)
+                drawLine(c, Offset(0f, size.height), Offset(0f, size.height - l), st)
+                drawLine(c, Offset(size.width, size.height), Offset(size.width - l, size.height), st)
+                drawLine(c, Offset(size.width, size.height), Offset(size.width, size.height - l), st)
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = if (active) PaperInk else Color(0xFF555555), modifier = Modifier.size(15.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            name,
+            color = if (active) PaperInk else Color(0xFF333333),
+            fontSize = 13.sp, fontFamily = MareaSerif,
+            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(String.format("%02d", count), color = PaperMuted, fontSize = 11.sp, fontFamily = MareaSerif, letterSpacing = 1.sp)
+    }
+}
+
+@Composable
+private fun WideCard(
+    title: String,
+    sub: String,
+    count: Int,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier.clip(RoundedCornerShape(14.dp))
+            .border(1.dp, if (active) PaperInk else PaperBorder, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = PaperInk, fontSize = 12.5.sp, fontFamily = MareaSerif, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(2.dp))
+            Text(sub, color = PaperMuted, fontSize = 9.sp, fontFamily = MareaSerif)
+        }
+        Text(String.format("%02d", count), color = PaperMuted, fontSize = 11.sp, fontFamily = MareaSerif)
+    }
+}
+
+@Composable
+private fun BottomCell(text: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.fillMaxHeight().clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text,
+            color = if (active) PaperInk else Color(0xFF333333),
+            fontSize = 12.sp,
+            fontFamily = MareaSerif,
+            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal
+        )
     }
 }
 
 @Composable
 private fun MemoryLetterRow(
     entry: MareaMemoryEntry,
+    modifier: Modifier = Modifier,
     onOpen: () -> Unit,
     onTogglePin: () -> Unit
 ) {
     val cal = remember(entry.at) {
         Calendar.getInstance().apply { timeInMillis = entry.at }
     }
-    Column {
+    Column(modifier) {
         Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Min)
                 .clickable(onClick = onOpen).padding(vertical = 14.dp)
         ) {
-            // 左：日期
             Column(Modifier.width(42.dp)) {
                 Text(
                     String.format("%02d", cal.get(Calendar.DAY_OF_MONTH)),
@@ -363,9 +673,7 @@ private fun MemoryLetterRow(
                 )
             }
             Spacer(Modifier.width(10.dp))
-            // 中：细竖线
             Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0xFFE6E6E6)))
-            // 右：标题 / 正文 / 脚注
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (entry.pinned) {
