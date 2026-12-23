@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>rain memory</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #171a20; overflow: hidden; }
+  #c { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  #fallback {
+    position: fixed; inset: 0; display: none;
+    background:
+      radial-gradient(circle at 30% 55%, rgba(255,255,255,.20), transparent 45%),
+      radial-gradient(circle at 75% 35%, rgba(255,255,255,.10), transparent 40%),
+      linear-gradient(#6d717c, #33363e);
+  }
+</style>
+</head>
+<body>
+<div id="fallback"></div>
+<canvas id="c"></canvas>
+<script src="three.min.js"></script>
+<script>
+(function () {
+  var canvas = document.getElementById('c');
+  var fallback = document.getElementById('fallback');
+  function fail(msg) {
+    try { console.error('RAIN_FAIL ' + msg); } catch (e) {}
+    fallback.style.display = 'block';
+    canvas.style.display = 'none';
+  }
+  if (typeof THREE === 'undefined') { fail('no three'); return; }
+
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+    renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  } catch (e) { fail('webgl init ' + (e && e.message)); return; }
+
+  var DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+  renderer.setPixelRatio(DPR);
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  var ph = new THREE.DataTexture(new Uint8Array([40, 42, 48, 255]), 1, 1, THREE.RGBAFormat);
+  ph.needsUpdate = true;
+
+  var uni = {
+    uTime: { value: 0 },
+    uRes: { value: new THREE.Vector2(1, 1) },
+    uBlur: { value: ph },
+    uSharp: { value: ph },
+    uHasBg: { value: 0 },
+    uMemN: { value: 0 },
+    uMem: { value: (function () { var a = []; for (var i = 0; i < 24; i++) a.push(new THREE.Vector4(0, 0, 0, 0)); return a; })() }
+  };
+
+  var FRAG = [
+    'precision highp float;',
+    'varying vec2 vUv;',
+    'uniform float uTime;',
+    'uniform vec2 uRes;',
+    'uniform sampler2D uBlur;',
+    'uniform sampler2D uSharp;',
+    'uniform float uHasBg;',
+    'uniform int uMemN;',
+    'uniform vec4 uMem[24];',
+    'float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
+    'vec2 h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n * 7.13)); }',
+    'vec3 bgAt(vec2 p){',
+    '  if (uHasBg > 0.5) return texture2D(uBlur, vec2(p.x, 1.0 - p.y)).rgb;',
+    '  vec3 c = mix(vec3(0.47,0.50,0.57), vec3(0.17,0.19,0.24), p.y);',
+    '  c += 0.30 * exp(-9.0 * length((p - vec2(0.30,0.58)) * vec2(0.7,1.0)));',
+    '  c += 0.16 * exp(-14.0 * length((p - vec2(0.78,0.34)) * vec2(0.6,1.0)));',
+    '  c += 0.12 * exp(-22.0 * length((p - vec2(0.55,0.84)) * vec2(1.5,0.9)));',
+    '  c *= 0.93 + 0.07 * sin(p.x * 8.0 + p.y * 5.0);',
+    '  return c;',
+    '}',
+    'vec3 sharpAt(vec2 p){',
+    '  if (uHasBg > 0.5) return texture2D(uSharp, vec2(p.x, 1.0 - p.y)).rgb;',
+    '  return bgAt(p) * 1.12;',
+    '}',
+    'vec4 dropColor(vec2 pA, vec2 cA, float r, float aspect, float pinned){',
+    '  vec2 d = pA - cA;',
+    '  float dist = length(d) / r;',
+    '  if (dist > 1.0) return vec4(0.0);',
+    '  vec2 n = d / r;',
+    '  vec2 sampleA = cA + n * r * 0.86;',
+    '  vec3 inside = sharpAt(vec2(sampleA.x / aspect, sampleA.y));',
+    '  vec3 fr = sharpAt(vec2((sampleA.x + n.x * r * 0.10) / aspect, sampleA.y + n.y * r * 0.10));',
+    '  inside.r = mix(inside.r, fr.r, 0.35);',
+    '  float rim = smoothstep(0.72, 1.0, dist);',
+    '  inside *= 1.0 - 0.42 * rim;',
+    '  inside += vec3(0.14) * smoothstep(0.75, 0.10, length(n - vec2(0.34, 0.42)));',
+    '  float hl = smoothstep(0.30, 0.0, length(n - vec2(-0.42, -0.52))) * 0.55;',
+    '  hl += smoothstep(0.10, 0.0, length(n - vec2(-0.62, -0.70))) * 0.50;',
+    '  inside += vec3(hl);',
+    '  if (pinned > 0.5) inside += vec3(0.22, 0.22, 0.24) * rim;',
+    '  float cov = smoothstep(1.0, 0.90, dist);',
+    '  return vec4(inside * cov, cov);',
+    '}',
+    'float dropShadow(vec2 pA, vec2 cA, float r){',
+    '  vec2 d = pA - (cA + vec2(0.012, 0.022));',
+    '  float dist = length(d) / (r * 1.15);',
+    '  return smoothstep(1.10, 0.55, dist) * 0.42;',
+    '}',
+    'void main(){',
+    '  vec2 uv = vUv;',
+    '  vec2 p = vec2(uv.x, 1.0 - uv.y);',
+    '  float aspect = uRes.x / uRes.y;',
+    '  vec2 pA = vec2(p.x * aspect, p.y);',
+    '  vec3 col = bgAt(p);',
+    '  vec2 vc = p - 0.5;',
+    '  col *= 1.0 - 0.35 * dot(vc, vc);',
+    '  col *= 1.0 - 0.18 * smoothstep(0.55, 1.1, abs(p.y - 0.45) * 1.6);',
+    '  float wipe = 0.0;',
+    '  for (int L = 0; L < 2; L++) {',
+    '    float fl = float(L);',
+    '    float cols = (L == 0) ? 6.0 : 10.0;',
+    '    float speed = (L == 0) ? 0.050 : 0.032;',
+    '    float colW = aspect / cols;',
+    '    float cx = pA.x / colW;',
+    '    float cid = floor(cx);',
+    '    float rnd = h21(vec2(cid, 1.7 + fl * 5.3));',
+    '    float phase = h21(vec2(cid, 9.4 + fl * 7.1));',
+    '    float cyc = fract(phase + uTime * speed * (0.55 + 0.9 * rnd));',
+    '    float cy = -0.15 + cyc * 1.30;',
+    '    float wx = (cid + 0.5 + 0.22 * sin(uTime * 0.8 + phase * 20.0 + pA.y * 9.0)) * colW;',
+    '    float r = mix(0.008, 0.016, rnd) * (1.0 + fl * 0.25);',
+    '    float trailLen = 0.20 + 0.16 * rnd;',
+    '    if (pA.y < cy && cy - pA.y < trailLen) {',
+    '      float tw = r * 0.55 * (1.0 - (cy - pA.y) / trailLen * 0.6);',
+    '      float tx = smoothstep(tw, tw * 0.3, abs(pA.x - wx));',
+    '      float ty = 1.0 - (cy - pA.y) / trailLen;',
+    '      float tr = tx * smoothstep(0.0, 0.35, ty) * 0.75;',
+    '      wipe = max(wipe, tr);',
+    '      col = mix(col, col * 1.06 + vec3(0.03), tr * 0.35);',
+    '    }',
+    '    if (cy > -0.06 && cy < 1.06) {',
+    '      col.rgb *= (1.0 - dropShadow(pA, vec2(wx, cy), r));',
+    '      vec4 dc = dropColor(pA, vec2(wx, cy), r, aspect, 0.0);',
+    '      vec4 bead = dropColor(pA, vec2(wx, cy - r * 1.2), r * 0.55, aspect, 0.0);',
+    '      col.rgb = mix(col.rgb, dc.rgb / max(dc.a, 0.0001), dc.a);',
+    '      col.rgb = mix(col.rgb, bead.rgb / max(bead.a, 0.0001), bead.a);',
+    '    }',
+    '  }',
+    '  for (int G = 0; G < 2; G++) {',
+    '    float scale = (G == 0) ? 26.0 : 44.0;',
+    '    float seed = 3.1 + float(G) * 7.7;',
+    '    vec2 gp = pA * scale;',
+    '    vec2 id = floor(gp);',
+    '    vec2 rnd2 = h22(id + seed);',
+    '    float keep = step(0.52 - float(G) * 0.10, rnd2.x);',
+    '    if (keep > 0.5) {',
+    '      vec2 off = (h22(id * 1.3 + seed + 2.0) - 0.5) * 0.55;',
+    '      vec2 cA = (id + 0.5 + off) / scale;',
+    '      float r = (0.16 + 0.22 * rnd2.y) / scale;',
+    '      float keep2 = 1.0 - smoothstep(0.0, 0.3, wipe);',
+    '      if (pA.y < 0.94 && keep2 > 0.05) {',
+    '        vec4 dc = dropColor(pA, cA, r, aspect, 0.0);',
+    '        col.rgb = mix(col.rgb, dc.rgb / max(dc.a, 0.0001), dc.a * (0.9 * keep2));',
+    '      }',
+    '    }',
+    '  }',
+    '  for (int i = 0; i < 24; i++) {',
+    '    if (i >= uMemN) break;',
+    '    vec4 m = uMem[i];',
+    '    vec2 cA = vec2(m.x * aspect, m.y);',
+    '    float r = m.z;',
+    '    col.rgb *= (1.0 - dropShadow(pA, cA, r));',
+    '    if (m.w > 0.5) {',
+    '      float glow = smoothstep(r * 1.8, r * 1.05, length(pA - cA)) * 0.18;',
+    '      col.rgb += vec3(glow);',
+    '    }',
+    '    vec4 dc = dropColor(pA, cA, r, aspect, m.w);',
+    '    col.rgb = mix(col.rgb, dc.rgb / max(dc.a, 0.0001), dc.a);',
+    '  }',
+    '  col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), 0.12);',
+    '  col *= 0.96 + 0.04 * h21(gl_FragCoord.xy + uTime);',
+    '  gl_FragColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n');
+
+  var mat = new THREE.ShaderMaterial({
+    uniforms: uni,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: FRAG,
+    depthTest: false,
+    depthWrite: false
+  });
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+
+  var memories = [];
+  var drops = [];
+
+  function layoutMemories() {
+    drops = [];
+    var n = Math.min(memories.length, 24);
+    var aspect = (window.innerWidth || 1) / Math.max(window.innerHeight || 1, 1);
+    var sorted = memories.slice(0, 24).sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
+    for (var i = 0; i < n; i++) {
+      var pin = !!sorted[i].pinned;
+      var ang = i * 2.399963 + 0.4;
+      var rad = Math.sqrt((i + 0.5) / Math.max(n, 1));
+      var x = 0.5 + Math.cos(ang) * rad * 0.36;
+      var y = 0.54 + Math.sin(ang) * rad * 0.30;
+      x = Math.min(0.86, Math.max(0.14, x));
+      y = Math.min(0.86, Math.max(0.18, y));
+      var r = (pin ? 0.060 : 0.044) * (n > 14 ? 0.82 : 1.0);
+      drops.push({ id: sorted[i].id, x: x, y: y, r: r, pinned: pin });
+    }
+    for (var it = 0; it < 40; it++) {
+      for (var a = 0; a < drops.length; a++) {
+        for (var b = a + 1; b < drops.length; b++) {
+          var da = drops[a], db = drops[b];
+          var dx = (da.x - db.x) * aspect, dy = da.y - db.y;
+          var d = Math.sqrt(dx * dx + dy * dy);
+          var minD = da.r + db.r + 0.018;
+          if (d > 0.00001 && d < minD) {
+            var push = (minD - d) * 0.5;
+            var ux = dx / d, uy = dy / d;
+            da.x += ux * push / aspect; da.y += uy * push;
+            db.x -= ux * push / aspect; db.y -= uy * push;
+          }
+        }
+      }
+      for (var k = 0; k < drops.length; k++) {
+        drops[k].x = Math.min(0.88, Math.max(0.12, drops[k].x));
+        drops[k].y = Math.min(0.86, Math.max(0.18, drops[k].y));
+      }
+    }
+    for (var m = 0; m < 24; m++) {
+      if (m < drops.length) {
+        uni.uMem.value[m].set(drops[m].x, drops[m].y, drops[m].r, drops[m].pinned ? 1 : 0);
+      } else {
+        uni.uMem.value[m].set(0, 0, 0, 0);
+      }
+    }
+    uni.uMemN.value = drops.length;
+  }
+
+  function drawCover(ctx, img, w, h) {
+    var ir = img.width / img.height, cr = w / h;
+    var dw, dh, dx, dy;
+    if (ir > cr) { dh = h; dw = h * ir; dx = (w - dw) / 2; dy = 0; }
+    else { dw = w; dh = w / ir; dx = 0; dy = (h - dh) / 2; }
+    ctx.drawImage(img, dx, dy, dw, dh);
+  }
+
+  var bgImg = null;
+  function buildFromImage(img) {
+    bgImg = img;
+    var W = window.innerWidth || 1, H = window.innerHeight || 1;
+    var sw = Math.min(1200, Math.max(540, Math.round(W)));
+    var sh = Math.round(sw * H / W);
+    var sc = document.createElement('canvas');
+    sc.width = sw; sc.height = sh;
+    drawCover(sc.getContext('2d'), img, sw, sh);
+    var sharpTex = new THREE.CanvasTexture(sc);
+    sharpTex.minFilter = THREE.LinearFilter; sharpTex.magFilter = THREE.LinearFilter; sharpTex.generateMipmaps = false;
+
+    var bw = Math.max(120, Math.round(sw / 4)), bh = Math.max(120, Math.round(sh / 4));
+    var bc = document.createElement('canvas');
+    bc.width = bw; bc.height = bh;
+    var bctx = bc.getContext('2d');
+    if ('filter' in bctx) bctx.filter = 'blur(7px)';
+    drawCover(bctx, img, bw, bh);
+    var blurTex = new THREE.CanvasTexture(bc);
+    blurTex.minFilter = THREE.LinearFilter; blurTex.magFilter = THREE.LinearFilter; blurTex.generateMipmaps = false;
+
+    try { if (uni.uSharp.value && uni.uSharp.value.dispose) uni.uSharp.value.dispose(); } catch (e) {}
+    try { if (uni.uBlur.value && uni.uBlur.value.dispose && uni.uBlur.value !== ph) uni.uBlur.value.dispose(); } catch (e) {}
+    uni.uSharp.value = sharpTex;
+    uni.uBlur.value = blurTex;
+    uni.uHasBg.value = 1;
+  }
+
+  function refreshBackground() {
+    var data = '';
+    try { if (window.Android && Android.getBackground) data = Android.getBackground(); } catch (e) {}
+    if (!data) { uni.uHasBg.value = 0; bgImg = null; return; }
+    var img = new Image();
+    img.onload = function () { buildFromImage(img); };
+    img.onerror = function () { uni.uHasBg.value = 0; };
+    img.src = data;
+  }
+
+  function refreshMemories() {
+    var raw = '[]';
+    try { if (window.Android && Android.getMemories) raw = Android.getMemories(); } catch (e) {}
+    try { memories = JSON.parse(raw || '[]') || []; } catch (e) { memories = []; }
+    layoutMemories();
+  }
+
+  function refreshAll() { refreshMemories(); refreshBackground(); }
+  window.MAREA = { refreshAll: refreshAll, refreshMemories: refreshMemories, refreshBackground: refreshBackground };
+
+  var W0 = window.innerWidth || 1, H0 = window.innerHeight || 1;
+  renderer.setSize(W0, H0, false);
+  uni.uRes.value.set(W0, H0);
+  layoutMemories();
+
+  window.addEventListener('resize', function () {
+    var W = window.innerWidth || 1, H = window.innerHeight || 1;
+    renderer.setSize(W, H, false);
+    uni.uRes.value.set(W, H);
+    layoutMemories();
+    if (bgImg) buildFromImage(bgImg);
+  });
+
+  canvas.addEventListener('pointerdown', function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var x = (ev.clientX - rect.left) / rect.width;
+    var y = (ev.clientY - rect.top) / rect.height;
+    var aspect = rect.width / rect.height;
+    var best = null, bestD = 1e9;
+    for (var i = 0; i < drops.length; i++) {
+      var d = drops[i];
+      var dx = (x - d.x) * aspect, dy = y - d.y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      var hit = Math.max(d.r * 1.5, 0.045);
+      if (dist < hit && dist < bestD) { best = d; bestD = dist; }
+    }
+    if (best && window.Android && Android.openMemory) {
+      try { Android.openMemory(best.id); } catch (e) {}
+    }
+  }, { passive: true });
+
+  refreshAll();
+
+  var lastRender = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (document.hidden) return;
+    if (now - lastRender < 24) return;
+    lastRender = now;
+    uni.uTime.value = now / 1000;
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
