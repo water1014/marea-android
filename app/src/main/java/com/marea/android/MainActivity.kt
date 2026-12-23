@@ -9,6 +9,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.marea.android.features.chat.MareaProactive.scheduleNextIfEnabled(this)
         setContent {
             MareaApp()
         }
