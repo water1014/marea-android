@@ -58,6 +58,10 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
     var translate by remember { mutableStateOf(prefs.getBoolean("chat_translate", false)) }
     var dnd by remember { mutableStateOf(prefs.getBoolean("chat_dnd", false)) }
     var sound by remember { mutableStateOf(prefs.getBoolean("chat_sound", true)) }
+    var proactive by remember { mutableStateOf(prefs.getBoolean("proactive_on", false)) }
+    var proMorning by remember { mutableStateOf(MareaProactive.morning(context)) }
+    var proEvening by remember { mutableStateOf(MareaProactive.evening(context)) }
+    var showProactiveTime by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf(prefs.getBoolean("chat_pin", false)) }
     var showReasoning by remember { mutableStateOf(prefs.getBoolean("chat_show_reasoning", true)) }
     var webSearch by remember { mutableStateOf(prefs.getBoolean("chat_web_search", true)) }
@@ -192,6 +196,21 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
             }
 
             Spacer(Modifier.height(20.dp))
+            MgGroupLabel("主动找你")
+            MgCard {
+                MgSwitchRow("定时主动发消息", proactive) {
+                    proactive = it
+                    putBool("proactive_on", it)
+                    MareaProactive.setEnabled(context, it)
+                }
+                MgDivider()
+                MgRow(
+                    title = "主动发消息的时间",
+                    detail = "早上 " + proMorning + " · 晚上 " + proEvening,
+                    onClick = { showProactiveTime = true }
+                )
+            }
+            Spacer(Modifier.height(20.dp))
             MgGroupLabel("聊天记录")
             MgCard {
                 MgRow(
@@ -222,6 +241,31 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
         }
     }
 
+    if (showProactiveTime) {
+        AlertDialog(
+            onDismissRequest = { showProactiveTime = false },
+            title = { Text("主动发消息的时间", color = MgInk, fontFamily = FontFamily.Serif) },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    OutlinedTextField(proMorning, { proMorning = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("早上（如 08:00）") }, shape = RoundedCornerShape(12.dp))
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(proEvening, { proEvening = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("晚上（如 23:00）") }, shape = RoundedCornerShape(12.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val m = MareaProactive.normalizeTime(proMorning, "08:00")
+                    val e = MareaProactive.normalizeTime(proEvening, "23:00")
+                    proMorning = m
+                    proEvening = e
+                    MareaProactive.setTimes(context, m, e)
+                    showProactiveTime = false
+                }) { Text("保存", color = MgInk) }
+            },
+            dismissButton = { TextButton(onClick = { showProactiveTime = false }) { Text("取消", color = MgMuted) } },
+            containerColor = Color.White
+        )
+    }
     if (showSearch) {
         val all = remember { runCatching {
             val array = JSONArray(prefs.getString("messages", "[]") ?: "[]")
