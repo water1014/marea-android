@@ -93,6 +93,39 @@ object MareaMemoryStore {
         persist(context)
     }
 
+    /** 按关键词（两字滑窗）在本地检索相关记忆；置顶略加分，最多 limit 条。 */
+    fun recall(query: String, limit: Int = 4): List<MareaMemoryEntry> {
+        val q = query.trim().replace(Regex("\\s+"), " ")
+        if (q.isEmpty() || entries.isEmpty()) return emptyList()
+        val grams = LinkedHashSet<String>()
+        for (i in 0 until q.length - 1) {
+            val g = q.substring(i, i + 2).trim()
+            if (g.length == 2) grams.add(g)
+        }
+        if (grams.isEmpty()) return emptyList()
+        return entries.map { e ->
+            val text = e.title + " " + e.body + " " + e.category
+            var score = 0
+            for (g in grams) if (text.contains(g)) score += 1
+            if (e.pinned) score += 1
+            e to score
+        }.filter { it.second >= 2 }
+            .sortedWith(compareByDescending<Pair<MareaMemoryEntry, Int>> { it.second }.thenByDescending { it.first.at })
+            .take(limit)
+            .map { it.first }
+    }
+    /** 聊天注入：有 query 且命中时只带相关的最多 4 条；没命中就退回置顶/最新摘要。 */
+    fun digestFor(query: String?): String {
+        if (entries.isEmpty()) return ""
+        if (!query.isNullOrBlank()) {
+            val rel = recall(query)
+            if (rel.isNotEmpty()) {
+                val lines = rel.joinToString("\n") { "- " + it.title + "：" + it.body }
+                return "【长期记忆 · 与当前对话相关】\n" + lines.take(1000)
+            }
+        }
+        return digest()
+    }
     /** 注入聊天的记忆摘要：置顶最多 6 条 + 最新 4 条，去重，限制长度。 */
     fun digest(): String {
         if (entries.isEmpty()) return ""
