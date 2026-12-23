@@ -1395,9 +1395,11 @@ internal object MareaChatRuntime {
                     if (msg.attachments.isNotEmpty()) {
                         append("\n（随消息发了文件：" + msg.attachments.joinToString("、") { it.name } + "）")
                         msg.attachments.forEach { att ->
-                            if (MareaChatArtifacts.isTextMime(att.mime)) {
-                                val text = MareaChatArtifacts.readText(att.path, 1500).trim()
-                                if (text.isNotEmpty()) append("\n【" + att.name + " 内容】\n" + text)
+                            val text = MareaChatArtifacts.readableText(att.path, att.name, att.mime, 3000).trim()
+                            if (text.isNotEmpty()) {
+                                append("\n【" + att.name + " 内容】\n" + text)
+                            } else if (!MareaChatArtifacts.isTextMime(att.mime)) {
+                                append("\n（" + att.name + " 里读不出文字，只能看到文件名）")
                             }
                         }
                     }
