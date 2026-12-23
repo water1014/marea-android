@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -66,6 +68,8 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
     var category by remember { mutableStateOf("全部") }
     var editing by remember { mutableStateOf<MareaMemoryEntry?>(null) }
     var showEditor by remember { mutableStateOf(false) }
+    var showPending by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { MareaMemoryAuto.loadPending(context) }
 
     val all = MareaMemoryStore.entries
     val shown = all.filter { entry ->
@@ -103,6 +107,22 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                 )
             }
             Spacer(Modifier.height(16.dp))
+
+            if (MareaMemoryAuto.pending.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 12.dp)
+                        .clip(RoundedCornerShape(12.dp)).background(Color(0xFFF6F6F6))
+                        .clickable { showPending = true }.padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "新摘了 " + MareaMemoryAuto.pending.size + " 条，待你确认",
+                        color = PaperInk, fontSize = 12.5.sp, fontFamily = MareaSerif,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("看看 ›", color = PaperMuted, fontSize = 12.sp, fontFamily = MareaSerif)
+                }
+            }
 
             // 搜索：只有一条底线
             Row(
@@ -216,6 +236,57 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
         ) {
             Text("＋", color = Color.White, fontSize = 24.sp, fontFamily = MareaSerif)
         }
+    }
+
+    if (showPending) {
+        val list = MareaMemoryAuto.pending.toList()
+        AlertDialog(
+            onDismissRequest = { showPending = false },
+            title = { Text("待确认的记忆", color = PaperInk, fontFamily = MareaSerif) },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    if (list.isEmpty()) {
+                        Text("没有待确认的了。", color = PaperMuted, fontSize = 12.sp, fontFamily = MareaSerif)
+                    }
+                    list.forEach { item ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Text(item.title.ifBlank { "（无标题）" }, color = PaperInk, fontSize = 14.sp, fontFamily = MareaSerif)
+
+                            Spacer(Modifier.height(4.dp))
+                            Text(item.body, color = PaperBody, fontSize = 12.5.sp, lineHeight = 19.sp, fontFamily = MareaSerif)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { MareaMemoryAuto.discard(context, item.id) }) {
+                                    Text("丢掉", color = PaperMuted, fontSize = 12.sp)
+                                }
+                                TextButton(onClick = { MareaMemoryAuto.confirm(context, item.id) }) {
+                                    Text("留下", color = PaperInk, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(PaperLine))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    MareaMemoryAuto.confirmAll(context)
+                    showPending = false
+                }) { Text("全部留下", color = PaperInk) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        MareaMemoryAuto.discardAll(context)
+                        showPending = false
+                    }) { Text("全部丢掉", color = PaperMuted) }
+                    TextButton(onClick = { showPending = false }) { Text("关闭", color = PaperMuted) }
+                }
+            },
+            containerColor = Color.White
+        )
     }
 
     if (showEditor) {
