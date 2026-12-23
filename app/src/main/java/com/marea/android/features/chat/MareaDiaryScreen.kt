@@ -55,6 +55,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.glass.mareaGlass
+import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaDialogAction
+import com.marea.android.design.MareaDialogField
+import com.marea.android.design.MareaDialogChip
+import com.marea.android.design.MareaDialogInk
+import com.marea.android.design.MareaDialogMuted
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -684,52 +690,41 @@ private fun DiaryNoteDialog(entry: MareaDiaryEntry, onDismiss: () -> Unit) {
     val notes = MareaDiaryStore.notesOf(entry.id)
     var text by remember { mutableStateOf("") }
     var fromPartner by remember { mutableStateOf(false) }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("小纸条 · #" + (MareaDiaryStore.entries.indexOfFirst { it.id == entry.id } + 1), color = DiaryInk, fontFamily = FontFamily.Serif) },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-                if (notes.isEmpty()) {
-                    Text("还没有小纸条。写一句，贴在这篇日记下面。", color = DiaryMuted, fontSize = 12.sp)
-                } else {
-                    Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                        notes.forEach { note ->
-                            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                                Text(note.author + " · " + SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(note.at)), color = DiaryMuted, fontSize = 10.sp)
-                                Text(note.text, color = DiaryInk, fontSize = 13.sp, lineHeight = 20.sp)
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(false to "我", true to "对方").forEach { (key, label) ->
-                        val active = fromPartner == key
-                        Box(
-                            Modifier.padding(end = 6.dp).clip(RoundedCornerShape(9.dp))
-                                .background(if (active) DiaryInk else Color(0xFFF1F1F1)).clickable { fromPartner = key }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) { Text(label, color = if (active) Color.White else DiaryInk, fontSize = 11.sp) }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.OutlinedTextField(
-                    text, { text = it }, Modifier.fillMaxWidth(),
-                    placeholder = { Text("写一张小纸条…", fontSize = 13.sp) },
-                    shape = RoundedCornerShape(12.dp)
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
+    MareaDialogFrame(
+        "小纸条 · #" + (MareaDiaryStore.entries.indexOfFirst { it.id == entry.id } + 1),
+        onDismiss,
+        actions = {
+            MareaDialogAction("关闭", MareaDialogMuted, onDismiss)
+            MareaDialogAction("贴上", MareaDialogInk) {
                 if (text.isNotBlank()) {
                     val partnerName = context.getSharedPreferences("marea_profile", Context.MODE_PRIVATE).getString("right_name", "宋祁") ?: "宋祁"
                     MareaDiaryStore.addNote(context, entry.id, if (fromPartner) partnerName else "我", text)
                     text = ""
                 }
-            }) { Text("贴上", color = DiaryInk) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("关闭", color = DiaryMuted) } },
-        containerColor = Color.White
-    )
+            }
+        }
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            if (notes.isEmpty()) {
+                Text("还没有小纸条。写一句，贴在这篇日记下面。", color = DiaryMuted, fontSize = 12.sp)
+            } else {
+                Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
+                    notes.forEach { note ->
+                        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                            Text(note.author + " · " + SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(note.at)), color = DiaryMuted, fontSize = 10.sp)
+                            Text(note.text, color = DiaryInk, fontSize = 13.sp, lineHeight = 20.sp)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                listOf(false to "我", true to "对方").forEach { (key, label) ->
+                    MareaDialogChip(label, fromPartner == key, { fromPartner = key }, Modifier.padding(end = 6.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            MareaDialogField(text, { text = it }, placeholder = "写一张小纸条…", minHeight = 70.dp)
+        }
+    }
 }
