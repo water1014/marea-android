@@ -210,7 +210,7 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
             item {
                 if (shown.isEmpty()) {
                     Box(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(300.dp)
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(240.dp)
                             .clip(RoundedCornerShape(18.dp)).border(1.dp, PaperBorder, RoundedCornerShape(18.dp)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -223,8 +223,8 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                 } else {
                     HorizontalPager(
                         state = pagerState,
-                        modifier = Modifier.fillMaxWidth().height(300.dp),
-                        contentPadding = PaddingValues(horizontal = 54.dp),
+                        modifier = Modifier.fillMaxWidth().height(240.dp),
+                        contentPadding = PaddingValues(horizontal = 72.dp),
                         pageSpacing = 6.dp
                     ) { page ->
                         val entry = shown.getOrNull(page) ?: return@HorizontalPager
@@ -869,23 +869,23 @@ private fun MemoryCard(
             ) {
                 Canvas(Modifier.fillMaxSize()) {
                     val ink = PaperInk
-                    val cut = 20.dp.toPx()
+                    val cut = 16.dp.toPx()
                     drawLine(ink, Offset(size.width - cut, 0f), Offset(size.width, cut), 1.6.dp.toPx())
-                    val x0 = 22.dp.toPx()
-                    val yBottom = size.height - 12.dp.toPx()
-                    val yTop = size.height - 26.dp.toPx()
+                    val x0 = 18.dp.toPx()
+                    val yBottom = size.height - 10.dp.toPx()
+                    val yTop = size.height - 21.dp.toPx()
                     for (i in 0..5) {
-                        val x = x0 + i * 9.dp.toPx()
-                        drawLine(ink, Offset(x, yBottom), Offset(x, yTop), 1.5.dp.toPx())
+                        val x = x0 + i * 7.5.dp.toPx()
+                        drawLine(ink, Offset(x, yBottom), Offset(x, yTop), 1.3.dp.toPx())
                     }
                     drawLine(
                         Color(0xFFBDBDBD),
-                        Offset(x0, size.height - 34.dp.toPx()),
-                        Offset(size.width - 18.dp.toPx(), size.height - 34.dp.toPx()),
+                        Offset(x0, size.height - 28.dp.toPx()),
+                        Offset(size.width - 14.dp.toPx(), size.height - 28.dp.toPx()),
                         1f
                     )
                 }
-                Column(Modifier.fillMaxSize().padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 46.dp)) {
+                Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 15.dp, bottom = 38.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.category, color = PaperMuted, fontSize = 10.sp, letterSpacing = 2.sp, fontFamily = MareaSerif)
                         Spacer(Modifier.weight(1f))
@@ -897,16 +897,16 @@ private fun MemoryCard(
                     Spacer(Modifier.weight(1f))
                     Text(
                         entry.title.ifBlank { "（无标题）" },
-                        color = PaperInk, fontSize = 21.sp, fontFamily = MareaSerif,
-                        fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 28.sp,
+                        color = PaperInk, fontSize = 17.sp, fontFamily = MareaSerif,
+                        fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 23.sp,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (entry.body.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text(
                             entry.body,
-                            color = Color(0xFF777777), fontSize = 12.sp, fontFamily = MareaSerif,
-                            lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
+                            color = Color(0xFF777777), fontSize = 11.sp, fontFamily = MareaSerif,
+                            lineHeight = 16.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(Modifier.weight(1f))
@@ -924,24 +924,24 @@ private fun MemoryCard(
                     .clip(RoundedCornerShape(18.dp)).background(Color(0xFF161616))
                     .border(1.5.dp, PaperInk, RoundedCornerShape(18.dp))
             ) {
-                Column(Modifier.fillMaxSize().padding(22.dp)) {
+                Column(Modifier.fillMaxSize().padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.category, color = Color(0xFF9A9A9A), fontSize = 10.sp, letterSpacing = 2.sp, fontFamily = MareaSerif)
                         Spacer(Modifier.weight(1f))
                         Text(dateText, color = Color(0xFF9A9A9A), fontSize = 10.sp, fontFamily = MareaSerif, letterSpacing = 1.sp)
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         entry.title.ifBlank { "（无标题）" },
-                        color = Color.White, fontSize = 17.sp, fontFamily = MareaSerif,
+                        color = Color.White, fontSize = 15.sp, fontFamily = MareaSerif,
                         fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3A3A3A)))
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         entry.body.ifBlank { "（没有正文）" },
-                        color = Color(0xFFECECEC), fontSize = 13.5.sp, fontFamily = MareaSerif, lineHeight = 22.sp,
+                        color = Color(0xFFECECEC), fontSize = 12.5.sp, fontFamily = MareaSerif, lineHeight = 20.sp,
                         modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
                     )
                     Spacer(Modifier.height(8.dp))
