@@ -38,6 +38,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaDialogAction
+import com.marea.android.design.MareaDialogField
+import com.marea.android.design.MareaDialogChip
+import com.marea.android.design.MareaDialogDanger
+import com.marea.android.design.MareaDialogInk
+import com.marea.android.design.MareaDialogMuted
 import com.marea.android.design.glass.mareaGlass
 import org.json.JSONArray
 import org.json.JSONObject
@@ -230,28 +236,18 @@ private fun LibraryEditorDialog(
     var content by remember(initial?.id) { mutableStateOf(initial?.content ?: "") }
     var category by remember(initial?.id) { mutableStateOf(initial?.category ?: "世界书") }
     MareaDialogFrame(if (initial == null) "收录资料" else "编辑资料", onDismiss, actions = {
-        if (onDelete != null) TextButton(onClick = onDelete) { Text("删除", color = Color(0xFF9A5A55)) }
-        TextButton(onClick = onDismiss) { Text("取消", color = LibraryMuted) }
-        TextButton(onClick = { if (title.isNotBlank() || content.isNotBlank()) onSave(title.trim(), content.trim(), category) }) {
-            Text("收好", color = LibraryInk)
-        }
+        if (onDelete != null) MareaDialogAction("删除", MareaDialogDanger, onDelete)
+        MareaDialogAction("取消", MareaDialogMuted, onDismiss)
+        MareaDialogAction("收好", MareaDialogInk) { if (title.isNotBlank() || content.isNotBlank()) onSave(title.trim(), content.trim(), category) }
     }) {
         Column(Modifier.fillMaxWidth()) {
-            androidx.compose.material3.OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true,
-                placeholder = { Text("标题") }, shape = RoundedCornerShape(12.dp))
+            MareaDialogField(title, { title = it }, placeholder = "标题", singleLine = true)
             Spacer(Modifier.height(10.dp))
-            androidx.compose.material3.OutlinedTextField(content, { content = it }, Modifier.fillMaxWidth().heightIn(min = 132.dp),
-                placeholder = { Text("资料内容") }, shape = RoundedCornerShape(12.dp))
+            MareaDialogField(content, { content = it }, placeholder = "资料内容", minHeight = 132.dp)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 MareaLibraryStore.categories.forEach { value ->
-                    val active = category == value
-                    Box(Modifier.clip(RoundedCornerShape(10.dp))
-                        .background(if (active) LibraryInk else Color(0xFFF2F2F2))
-                        .clickable { category = value }.padding(horizontal = 12.dp, vertical = 9.dp),
-                        contentAlignment = Alignment.Center) {
-                        Text(value, color = if (active) Color.White else LibraryInk, fontSize = 11.sp)
-                    }
+                    MareaDialogChip(value, category == value, { category = value })
                 }
             }
         }
