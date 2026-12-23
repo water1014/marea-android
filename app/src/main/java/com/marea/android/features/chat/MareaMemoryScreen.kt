@@ -77,6 +77,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.theme.MareaSerif
+import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaDialogAction
+import com.marea.android.design.MareaDialogField
+import com.marea.android.design.MareaDialogChip
+import com.marea.android.design.MareaDialogDanger
+import com.marea.android.design.MareaDialogInk
+import com.marea.android.design.MareaDialogMuted
 import java.util.Calendar
 import java.util.UUID
 
@@ -398,52 +405,38 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
 
     if (showPending) {
         val list = MareaMemoryAuto.pending.toList()
-        AlertDialog(
-            onDismissRequest = { showPending = false },
-            title = { Text("待确认的记忆", color = PaperInk, fontFamily = MareaSerif) },
-            text = {
-                Column(
-                    Modifier.fillMaxWidth().heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    if (list.isEmpty()) {
-                        Text("没有待确认的了。", color = PaperMuted, fontSize = 12.sp, fontFamily = MareaSerif)
-                    }
-                    list.forEach { item ->
-                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            Text(item.title.ifBlank { "（无标题）" }, color = PaperInk, fontSize = 14.sp, fontFamily = MareaSerif)
-                            Spacer(Modifier.height(4.dp))
-                            Text(item.body, color = PaperBody, fontSize = 12.5.sp, lineHeight = 19.sp, fontFamily = MareaSerif)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton(onClick = { MareaMemoryAuto.discard(context, item.id) }) {
-                                    Text("丢掉", color = PaperMuted, fontSize = 12.sp)
-                                }
-                                TextButton(onClick = { MareaMemoryAuto.confirm(context, item.id) }) {
-                                    Text("留下", color = PaperInk, fontSize = 12.sp)
-                                }
-                            }
+        MareaDialogFrame(
+            "待确认的记忆",
+            { showPending = false },
+            actions = {
+                if (list.isNotEmpty()) {
+                    MareaDialogAction("全部丢掉", MareaDialogMuted) { MareaMemoryAuto.discardAll(context); showPending = false }
+                    MareaDialogAction("全部留下", MareaDialogInk) { MareaMemoryAuto.confirmAll(context); showPending = false }
+                }
+                MareaDialogAction("关闭", MareaDialogMuted) { showPending = false }
+            }
+        ) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                if (list.isEmpty()) {
+                    Text("没有待确认的了。", color = PaperMuted, fontSize = 12.sp, fontFamily = MareaSerif)
+                }
+                list.forEach { item ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        Text(item.title.ifBlank { "（无标题）" }, color = PaperInk, fontSize = 14.sp, fontFamily = MareaSerif)
+                        Spacer(Modifier.height(4.dp))
+                        Text(item.body, color = PaperBody, fontSize = 12.5.sp, lineHeight = 19.sp, fontFamily = MareaSerif)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            MareaDialogAction("丢掉", MareaDialogMuted) { MareaMemoryAuto.discard(context, item.id) }
+                            MareaDialogAction("留下", MareaDialogInk) { MareaMemoryAuto.confirm(context, item.id) }
                         }
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(PaperLine))
                     }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(PaperLine))
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    MareaMemoryAuto.confirmAll(context)
-                    showPending = false
-                }) { Text("全部留下", color = PaperInk) }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        MareaMemoryAuto.discardAll(context)
-                        showPending = false
-                    }) { Text("全部丢掉", color = PaperMuted) }
-                    TextButton(onClick = { showPending = false }) { Text("关闭", color = PaperMuted) }
-                }
-            },
-            containerColor = Color.White
-        )
+            }
+        }
     }
 
     if (showEditor) {
@@ -771,68 +764,32 @@ private fun MemoryEditorDialog(
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var body by remember { mutableStateOf(initial?.body ?: "") }
     var category by remember { mutableStateOf(initial?.category ?: "生活") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "新增记忆" else "编辑记忆", color = PaperInk, fontFamily = MareaSerif) },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    title,
-                    { title = it },
-                    Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text("标题，比如：她不吃香菜") },
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    body,
-                    { body = it },
-                    Modifier.fillMaxWidth().height(96.dp),
-                    placeholder = { Text("内容，可写细节") },
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    MareaMemoryStore.categories.forEach { name ->
-                        val active = category == name
-                        Box(
-                            Modifier.height(30.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) PaperInk else Color(0xFFF2F2F2))
-                                .clickable { category = name }
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                name,
-                                color = if (active) Color.White else PaperInk,
-                                fontSize = 11.sp,
-                                fontFamily = MareaSerif
-                            )
-                        }
-                    }
+    MareaDialogFrame(
+        if (initial == null) "新增记忆" else "编辑记忆",
+        onDismiss,
+        actions = {
+            if (onDelete != null) MareaDialogAction("删除", MareaDialogDanger, onDelete)
+            MareaDialogAction("取消", MareaDialogMuted, onDismiss)
+            MareaDialogAction("保存", MareaDialogInk) {
+                if (title.isNotBlank() || body.isNotBlank()) onSave(title.trim(), body.trim(), category)
+            }
+        }
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            MareaDialogField(title, { title = it }, placeholder = "标题，比如：她不吃香菜", singleLine = true)
+            Spacer(Modifier.height(10.dp))
+            MareaDialogField(body, { body = it }, placeholder = "内容，可写细节", minHeight = 96.dp)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                MareaMemoryStore.categories.forEach { name ->
+                    MareaDialogChip(name, category == name, { category = name })
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { if (title.isNotBlank() || body.isNotBlank()) onSave(title.trim(), body.trim(), category) }
-            ) { Text("保存", color = PaperInk) }
-        },
-        dismissButton = {
-            Row {
-                if (onDelete != null) {
-                    TextButton(onClick = onDelete) { Text("删除", color = Color(0xFFB3392B)) }
-                }
-                TextButton(onClick = onDismiss) { Text("取消", color = PaperMuted) }
-            }
-        },
-        containerColor = Color.White
-    )
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
