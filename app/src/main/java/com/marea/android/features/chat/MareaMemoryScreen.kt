@@ -6,6 +6,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -112,6 +122,12 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
     fun countOf(name: String): Int =
         if (name == "全部") all.size else all.count { it.category == name }
 
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(pageCount = { maxOf(1, shown.size) })
+    LaunchedEffect(chapter, query, onlyPinned) {
+        runCatching { pagerState.scrollToPage(0) }
+    }
+
     Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding()) {
         // 顶栏：<  名字 ∞ 名字  搜索
         Row(
@@ -177,11 +193,11 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                 }
             }
 
-            // 记忆篇章
+            // 记忆卡片（可左右滑、点卡翻面）
             item {
                 SectionHeader(
-                    "记忆篇章",
-                    right = String.format("%02d / %02d", chapterIndex + 1, chapters.size),
+                    "记忆卡片",
+                    right = if (shown.isEmpty()) "00" else String.format("%02d", pagerState.currentPage + 1) + " / " + String.format("%02d", shown.size),
                     trailing = {
                         Text(
                             "＋", color = PaperInk, fontSize = 18.sp, fontFamily = MareaSerif,
@@ -192,40 +208,72 @@ fun MareaMemoryScreen(onBack: () -> Unit = {}) {
                 )
             }
             item {
-                ChapterFrame(
-                    title = if (chapter == "全部") "全部记忆" else chapter,
-                    count = countOf(chapter),
-                    modifier = Modifier.padding(horizontal = 18.dp)
-                )
-            }
-            // 刻度条 + 左右翻篇章
-            item {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "‹", color = PaperMuted, fontSize = 18.sp, fontFamily = MareaSerif,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                            chapter = chapters[(chapterIndex - 1 + chapters.size) % chapters.size]
-                        }.padding(horizontal = 10.dp, vertical = 2.dp)
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        RulerTicks(Modifier.width(170.dp).height(9.dp))
-                        Spacer(Modifier.height(3.dp))
+                if (shown.isEmpty()) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(300.dp)
+                            .clip(RoundedCornerShape(18.dp)).border(1.dp, PaperBorder, RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            (if (chapter == "全部") "全部" else chapter) + " · " + String.format("%02d", countOf(chapter)) + " 条",
-                            color = PaperInk, fontSize = 12.sp, fontFamily = MareaSerif
+                            if (all.isEmpty()) "卡盒还是空的。\n点「＋」写第一条，装进存储卡。" else "这一篇还没有卡。",
+                            color = PaperMuted, fontSize = 13.sp, fontFamily = MareaSerif,
+                            textAlign = TextAlign.Center, lineHeight = 22.sp
                         )
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "›", color = PaperMuted, fontSize = 18.sp, fontFamily = MareaSerif,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                            chapter = chapters[(chapterIndex + 1) % chapters.size]
-                        }.padding(horizontal = 10.dp, vertical = 2.dp)
-                    )
+                } else {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxWidth().height(300.dp),
+                        contentPadding = PaddingValues(horizontal = 54.dp),
+                        pageSpacing = 6.dp
+                    ) { page ->
+                        val entry = shown.getOrNull(page) ?: return@HorizontalPager
+                        val offset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                        var flipped by remember(entry.id) { mutableStateOf(false) }
+                        Box(
+                            Modifier.fillMaxSize().graphicsLayer {
+                                val a = kotlin.math.abs(offset).coerceAtMost(2f)
+                                val sc = 1f - a * 0.14f
+                                scaleX = sc
+                                scaleY = sc
+                                rotationZ = (-offset * 4.5f).coerceIn(-9f, 9f)
+                                translationY = a * 16f * density
+                                alpha = 1f - a * 0.32f
+                                cameraDistance = 16f * density
+                            }
+                        ) {
+                            MemoryCard(
+                                entry = entry,
+                                flipped = flipped,
+                                onFlip = { flipped = !flipped },
+                                onEdit = { editing = entry; showEditor = true }
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                if (shown.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "‹", color = PaperMuted, fontSize = 18.sp, fontFamily = MareaSerif,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                                if (pagerState.currentPage > 0) scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                            }.padding(horizontal = 10.dp, vertical = 2.dp)
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text("左右滑 · 点卡翻面 · 长按编辑", color = PaperMuted, fontSize = 10.sp, fontFamily = MareaSerif)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "›", color = PaperMuted, fontSize = 18.sp, fontFamily = MareaSerif,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                                if (pagerState.currentPage < shown.size - 1) scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                            }.padding(horizontal = 10.dp, vertical = 2.dp)
+                        )
+                    }
                 }
             }
 
@@ -785,4 +833,125 @@ private fun MemoryEditorDialog(
         },
         containerColor = Color.White
     )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MemoryCard(
+    entry: MareaMemoryEntry,
+    flipped: Boolean,
+    onFlip: () -> Unit,
+    onEdit: () -> Unit
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (flipped) 180f else 0f,
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "cardFlip"
+    )
+    val cal = remember(entry.at) { Calendar.getInstance().apply { timeInMillis = entry.at } }
+    val dateText = String.format(
+        "%04d.%02d.%02d",
+        cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH)
+    )
+    Box(
+        Modifier.fillMaxSize()
+            .graphicsLayer {
+                rotationY = rotation
+                cameraDistance = 14f * density
+            }
+            .combinedClickable(onClick = onFlip, onLongClick = onEdit)
+    ) {
+        if (rotation <= 90f) {
+            // 正面：存储卡
+            Box(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
+                    .background(Color.White).border(1.5.dp, PaperInk, RoundedCornerShape(18.dp))
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val ink = PaperInk
+                    val cut = 20.dp.toPx()
+                    drawLine(ink, Offset(size.width - cut, 0f), Offset(size.width, cut), 1.6.dp.toPx())
+                    val x0 = 22.dp.toPx()
+                    val yBottom = size.height - 12.dp.toPx()
+                    val yTop = size.height - 26.dp.toPx()
+                    for (i in 0..5) {
+                        val x = x0 + i * 9.dp.toPx()
+                        drawLine(ink, Offset(x, yBottom), Offset(x, yTop), 1.5.dp.toPx())
+                    }
+                    drawLine(
+                        Color(0xFFBDBDBD),
+                        Offset(x0, size.height - 34.dp.toPx()),
+                        Offset(size.width - 18.dp.toPx(), size.height - 34.dp.toPx()),
+                        1f
+                    )
+                }
+                Column(Modifier.fillMaxSize().padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 46.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(entry.category, color = PaperMuted, fontSize = 10.sp, letterSpacing = 2.sp, fontFamily = MareaSerif)
+                        Spacer(Modifier.weight(1f))
+                        if (entry.pinned) {
+                            Text("★ ", color = PaperInk, fontSize = 11.sp)
+                        }
+                        Text(dateText, color = PaperMuted, fontSize = 10.sp, fontFamily = MareaSerif, letterSpacing = 1.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        entry.title.ifBlank { "（无标题）" },
+                        color = PaperInk, fontSize = 21.sp, fontFamily = MareaSerif,
+                        fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 28.sp,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (entry.body.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            entry.body,
+                            color = Color(0xFF777777), fontSize = 12.sp, fontFamily = MareaSerif,
+                            lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("TAP · 翻面看正文", color = PaperFaint, fontSize = 8.5.sp, letterSpacing = 1.5.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("MEMORY CARD", color = PaperFaint, fontSize = 8.5.sp, letterSpacing = 1.5.sp)
+                    }
+                }
+            }
+        } else {
+            // 背面：正文
+            Box(
+                Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }
+                    .clip(RoundedCornerShape(18.dp)).background(Color(0xFF161616))
+                    .border(1.5.dp, PaperInk, RoundedCornerShape(18.dp))
+            ) {
+                Column(Modifier.fillMaxSize().padding(22.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(entry.category, color = Color(0xFF9A9A9A), fontSize = 10.sp, letterSpacing = 2.sp, fontFamily = MareaSerif)
+                        Spacer(Modifier.weight(1f))
+                        Text(dateText, color = Color(0xFF9A9A9A), fontSize = 10.sp, fontFamily = MareaSerif, letterSpacing = 1.sp)
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        entry.title.ifBlank { "（无标题）" },
+                        color = Color.White, fontSize = 17.sp, fontFamily = MareaSerif,
+                        fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3A3A3A)))
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        entry.body.ifBlank { "（没有正文）" },
+                        color = Color(0xFFECECEC), fontSize = 13.5.sp, fontFamily = MareaSerif, lineHeight = 22.sp,
+                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("再点一下翻回 · 长按编辑", color = Color(0xFF8A8A8A), fontSize = 9.sp, fontFamily = MareaSerif, letterSpacing = 1.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(if (entry.pinned) "★ 置顶" else "", color = Color(0xFF8A8A8A), fontSize = 9.sp, fontFamily = MareaSerif)
+                    }
+                }
+            }
+        }
+    }
 }
