@@ -58,6 +58,7 @@ import com.marea.android.design.glass.mareaGlass
 import com.marea.android.design.MareaDialogFrame
 import com.marea.android.design.MareaEditorPage
 import com.marea.android.design.MareaEditorField
+import com.marea.android.design.MareaEditorLabel
 import com.marea.android.design.MareaDialogAction
 import com.marea.android.design.MareaDialogField
 import com.marea.android.design.MareaDialogChip
@@ -702,7 +703,8 @@ private fun DiaryNoteDialog(entry: MareaDiaryEntry, onDismiss: () -> Unit) {
                 MareaDiaryStore.addNote(context, entry.id, if (fromPartner) partnerName else "我", text)
                 text = ""
             }
-        }
+        },
+        footer = "小纸条会贴在这篇日记下面。"
     ) {
         Column(Modifier.fillMaxWidth()) {
             if (notes.isEmpty()) {
@@ -717,14 +719,15 @@ private fun DiaryNoteDialog(entry: MareaDiaryEntry, onDismiss: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(14.dp))
+            MareaEditorLabel("署名")
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 listOf(false to "我", true to "对方").forEach { (key, label) ->
                     MareaDialogChip(label, fromPartner == key, { fromPartner = key }, Modifier.padding(end = 6.dp))
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            MareaDialogField(text, { text = it }, placeholder = "写一张小纸条…", minHeight = 70.dp)
+            Spacer(Modifier.height(12.dp))
+            MareaEditorField(text, { text = it }, placeholder = "写一张小纸条…", minHeight = 110.dp, label = "内容")
         }
     }
 }
