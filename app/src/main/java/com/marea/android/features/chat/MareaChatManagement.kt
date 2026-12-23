@@ -42,6 +42,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.glass.mareaGlass
+import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaDialogAction
+import com.marea.android.design.MareaDialogField
+import com.marea.android.design.MareaDialogDanger
+import com.marea.android.design.MareaDialogInk
+import com.marea.android.design.MareaDialogMuted
 import org.json.JSONArray
 
 private val MgInk = Color(0xFF1A1A1A)
@@ -242,29 +248,27 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
     }
 
     if (showProactiveTime) {
-        AlertDialog(
-            onDismissRequest = { showProactiveTime = false },
-            title = { Text("主动发消息的时间", color = MgInk, fontFamily = FontFamily.Serif) },
-            text = {
-                Column(Modifier.fillMaxWidth()) {
-                    OutlinedTextField(proMorning, { proMorning = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("早上（如 08:00）") }, shape = RoundedCornerShape(12.dp))
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(proEvening, { proEvening = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("晚上（如 23:00）") }, shape = RoundedCornerShape(12.dp))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
+        MareaDialogFrame(
+            "主动发消息的时间",
+            { showProactiveTime = false },
+            actions = {
+                MareaDialogAction("取消", MareaDialogMuted) { showProactiveTime = false }
+                MareaDialogAction("保存", MareaDialogInk) {
                     val m = MareaProactive.normalizeTime(proMorning, "08:00")
                     val e = MareaProactive.normalizeTime(proEvening, "23:00")
                     proMorning = m
                     proEvening = e
                     MareaProactive.setTimes(context, m, e)
                     showProactiveTime = false
-                }) { Text("保存", color = MgInk) }
-            },
-            dismissButton = { TextButton(onClick = { showProactiveTime = false }) { Text("取消", color = MgMuted) } },
-            containerColor = Color.White
-        )
+                }
+            }
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                MareaDialogField(proMorning, { proMorning = it }, placeholder = "早上（如 08:00）", singleLine = true)
+                Spacer(Modifier.height(10.dp))
+                MareaDialogField(proEvening, { proEvening = it }, placeholder = "晚上（如 23:00）", singleLine = true)
+            }
+        }
     }
     if (showSearch) {
         val all = remember { runCatching {
@@ -278,54 +282,45 @@ fun ChatManagementScreen(onBack: () -> Unit = {}, onOpenChatStyle: () -> Unit = 
             }
         }.getOrDefault(emptyList()) }
         val hits = if (query.isBlank()) emptyList() else all.filter { it.first.contains(query.trim(), ignoreCase = true) }.take(30)
-        AlertDialog(
-            onDismissRequest = { showSearch = false },
-            title = { Text("查找聊天内容", color = MgInk, fontFamily = FontFamily.Serif) },
-            text = {
-                Column(Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        query,
-                        { query = it },
-                        Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text("输入关键词") },
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        when {
-                            query.isBlank() -> Text("输入关键词开始搜", color = MgMuted, fontSize = 12.sp)
-                            hits.isEmpty() -> Text("没有找到", color = MgMuted, fontSize = 12.sp)
-                            else -> hits.forEach { (text, fromUser, _) ->
-                                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                                    Text(if (fromUser) "我" else "对话对象", color = MgMuted, fontSize = 10.sp)
-                                    Text(text, color = MgInk, fontSize = 13.sp, maxLines = 2)
-                                }
+        MareaDialogFrame(
+            "查找聊天内容",
+            { showSearch = false },
+            actions = { MareaDialogAction("关闭", MareaDialogMuted) { showSearch = false } }
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                MareaDialogField(query, { query = it }, placeholder = "输入关键词", singleLine = true)
+                Spacer(Modifier.height(10.dp))
+                Column(Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                    when {
+                        query.isBlank() -> Text("输入关键词开始搜", color = MgMuted, fontSize = 12.sp)
+                        hits.isEmpty() -> Text("没有找到", color = MgMuted, fontSize = 12.sp)
+                        else -> hits.forEach { (text, fromUser, _) ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                                Text(if (fromUser) "我" else "对话对象", color = MgMuted, fontSize = 10.sp)
+                                Text(text, color = MgInk, fontSize = 13.sp, maxLines = 2)
                             }
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showSearch = false }) { Text("关闭", color = MgInk) } },
-            containerColor = Color.White
-        )
+            }
+        }
     }
 
     if (showClearConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            title = { Text("清空聊天记录？", color = MgInk, fontFamily = FontFamily.Serif) },
-            text = { Text("此操作会删除本机保存的全部聊天消息，无法恢复。", color = MgMuted) },
-            confirmButton = {
-                TextButton(onClick = {
+        MareaDialogFrame(
+            "清空聊天记录？",
+            { showClearConfirm = false },
+            actions = {
+                MareaDialogAction("取消", MareaDialogMuted) { showClearConfirm = false }
+                MareaDialogAction("清空记录", MareaDialogDanger) {
                     MareaChatRuntime.clear(context)
                     showClearConfirm = false
                     onBack()
-                }) { Text("清空记录", color = MgInk) }
-            },
-            dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("取消", color = MgMuted) } },
-            containerColor = Color.White
-        )
+                }
+            }
+        ) {
+            Text("此操作会删除本机保存的全部聊天消息，无法恢复。", color = MgMuted, fontSize = 13.sp, lineHeight = 20.sp)
+        }
     }
 }
 
