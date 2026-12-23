@@ -7,7 +7,9 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.os.PersistableBundle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -109,7 +111,7 @@ object MareaProactive {
     private suspend fun generate(context: Context, slot: String): String {
         val cfg = MareaApi.load(context)
         if (!cfg.isReady) return fallback(slot)
-        runCatching { MareaMemoryStore.load(context) }
+        withContext(Dispatchers.Main) { runCatching { MareaMemoryStore.load(context) } }
         val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         val system = MareaApi.systemPromptWithMemory(context) +
             if (slot == "morning") {
