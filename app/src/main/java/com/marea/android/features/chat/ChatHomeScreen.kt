@@ -1542,9 +1542,14 @@ internal object MareaChatRuntime {
     }
 
     fun deliverProactive(context: Context, text: String, at: Long = System.currentTimeMillis()) {
-        ensureLoaded(context)
-        messages.add(ChatMessage(UUID.randomUUID().toString(), text, false, at = at))
-        save(context)
+        val app = context.applicationContext
+        val run = Runnable {
+            ensureLoaded(app)
+            messages.add(ChatMessage(UUID.randomUUID().toString(), text, false, at = at))
+            save(app)
+        }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) run.run()
+        else android.os.Handler(android.os.Looper.getMainLooper()).post(run)
     }
 
     fun clear(context: Context) {
