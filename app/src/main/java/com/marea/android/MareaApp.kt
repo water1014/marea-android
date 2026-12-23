@@ -51,6 +51,9 @@ import com.marea.android.core.navigation.MareaDrawer
 import com.marea.android.core.navigation.MareaNavigationState
 import com.marea.android.core.ui.MareaPageHost
 import com.marea.android.design.theme.MareaTheme
+import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaDialogAction
+import com.marea.android.design.MareaDialogInk
 import com.marea.android.design.tokens.MareaColors
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -120,28 +123,27 @@ fun MareaApp() {
     var showWhatsNew by remember { mutableStateOf(appPrefs.getString("seen_version", "") != versionName) }
     if (showWhatsNew) {
         val release = com.marea.android.features.chat.MareaChangelog.of(versionName)
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = {
+        MareaDialogFrame(
+            "更新说明 · v" + versionName,
+            {
                 appPrefs.edit().putString("seen_version", versionName).apply()
                 showWhatsNew = false
             },
-            confirmButton = {
-                TextButton(onClick = {
+            actions = {
+                MareaDialogAction("知道了", MareaDialogInk) {
                     appPrefs.edit().putString("seen_version", versionName).apply()
                     showWhatsNew = false
-                }) { Text("知道了") }
-            },
-            title = { Text("更新说明 · v" + versionName, fontFamily = FontFamily.Serif) },
-            text = {
-                Column {
-                    Text(release.date, fontSize = 12.sp, color = Color(0xFF8C8C8C))
-                    Spacer(Modifier.height(8.dp))
-                    release.notes.take(8).forEach { note ->
-                        Text("· " + note, fontSize = 13.sp)
-                    }
                 }
             }
-        )
+        ) {
+            Column {
+                Text(release.date, fontSize = 12.sp, color = Color(0xFF8C8C8C))
+                Spacer(Modifier.height(8.dp))
+                release.notes.take(8).forEach { note ->
+                    Text("· " + note, fontSize = 13.sp, lineHeight = 20.sp)
+                }
+            }
+        }
     }
     MareaTheme {
       Box(Modifier.fillMaxSize()) {
