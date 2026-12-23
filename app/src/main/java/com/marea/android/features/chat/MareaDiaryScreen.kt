@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.glass.mareaGlass
 import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaEditorPage
+import com.marea.android.design.MareaEditorField
 import com.marea.android.design.MareaDialogAction
 import com.marea.android.design.MareaDialogField
 import com.marea.android.design.MareaDialogChip
@@ -690,17 +692,15 @@ private fun DiaryNoteDialog(entry: MareaDiaryEntry, onDismiss: () -> Unit) {
     val notes = MareaDiaryStore.notesOf(entry.id)
     var text by remember { mutableStateOf("") }
     var fromPartner by remember { mutableStateOf(false) }
-    MareaDialogFrame(
-        "小纸条 · #" + (MareaDiaryStore.entries.indexOfFirst { it.id == entry.id } + 1),
-        onDismiss,
-        actions = {
-            MareaDialogAction("关闭", MareaDialogMuted, onDismiss)
-            MareaDialogAction("贴上", MareaDialogInk) {
-                if (text.isNotBlank()) {
-                    val partnerName = context.getSharedPreferences("marea_profile", Context.MODE_PRIVATE).getString("right_name", "宋祁") ?: "宋祁"
-                    MareaDiaryStore.addNote(context, entry.id, if (fromPartner) partnerName else "我", text)
-                    text = ""
-                }
+    MareaEditorPage(
+        title = "小纸条 · #" + (MareaDiaryStore.entries.indexOfFirst { it.id == entry.id } + 1),
+        onCancel = onDismiss,
+        actionLabel = "贴上",
+        onAction = {
+            if (text.isNotBlank()) {
+                val partnerName = context.getSharedPreferences("marea_profile", Context.MODE_PRIVATE).getString("right_name", "宋祁") ?: "宋祁"
+                MareaDiaryStore.addNote(context, entry.id, if (fromPartner) partnerName else "我", text)
+                text = ""
             }
         }
     ) {
