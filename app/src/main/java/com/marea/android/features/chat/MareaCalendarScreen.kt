@@ -37,6 +37,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaDialogAction
+import com.marea.android.design.MareaDialogField
+import com.marea.android.design.MareaDialogChip
+import com.marea.android.design.MareaDialogDanger
+import com.marea.android.design.MareaDialogInk
+import com.marea.android.design.MareaDialogMuted
 import com.marea.android.design.glass.mareaGlass
 import org.json.JSONArray
 import org.json.JSONObject
@@ -270,35 +276,27 @@ private fun CalendarEventDialog(
     var type by remember(initial?.id) { mutableStateOf(initial?.type ?: "日程") }
     var day by remember(initial?.id) { mutableStateOf(initial?.dayKey ?: initialDay) }
     MareaDialogFrame(if (initial == null) "记下安排" else "编辑安排", onDismiss, actions = {
-        if (onDelete != null) TextButton(onClick = onDelete) { Text("删除", color = Color(0xFF9A5A55)) }
-        TextButton(onClick = onDismiss) { Text("取消", color = CalendarMuted) }
-        TextButton(onClick = {
+        if (onDelete != null) MareaDialogAction("删除", MareaDialogDanger, onDelete)
+        MareaDialogAction("取消", MareaDialogMuted, onDismiss)
+        MareaDialogAction("收好", MareaDialogInk) {
             val validDate = runCatching {
                 SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse(day)?.let {
                     SimpleDateFormat("yyyy-MM-dd", Locale.US).format(it)
                 }
             }.getOrNull()
             if (title.isNotBlank() && validDate != null) onSave(title.trim(), note.trim(), type, validDate)
-        }) { Text("收好", color = CalendarInk) }
+        }
     }) {
         Column(Modifier.fillMaxWidth()) {
-            androidx.compose.material3.OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true,
-                placeholder = { Text("事项名称") }, shape = RoundedCornerShape(12.dp))
+            MareaDialogField(title, { title = it }, placeholder = "事项名称", singleLine = true)
             Spacer(Modifier.height(9.dp))
-            androidx.compose.material3.OutlinedTextField(day, { day = it }, Modifier.fillMaxWidth(), singleLine = true,
-                placeholder = { Text("日期 YYYY-MM-DD") }, shape = RoundedCornerShape(12.dp))
+            MareaDialogField(day, { day = it }, placeholder = "日期 YYYY-MM-DD", singleLine = true)
             Spacer(Modifier.height(9.dp))
-            androidx.compose.material3.OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().height(92.dp),
-                placeholder = { Text("备注") }, shape = RoundedCornerShape(12.dp))
+            MareaDialogField(note, { note = it }, placeholder = "备注", minHeight = 92.dp)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MareaCalendarStore.types.forEach { value ->
-                    val active = type == value
-                    Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (active) CalendarInk else Color(0xFFF2F2F2))
-                        .clickable { type = value }, contentAlignment = Alignment.Center) {
-                        Text(value, color = if (active) Color.White else CalendarInk, fontSize = 11.sp)
-                    }
+                    MareaDialogChip(value, type == value, { type = value }, Modifier.weight(1f))
                 }
             }
         }
