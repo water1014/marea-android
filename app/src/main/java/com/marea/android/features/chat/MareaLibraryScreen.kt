@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.marea.android.design.MareaDialogFrame
 import com.marea.android.design.MareaEditorPage
 import com.marea.android.design.MareaEditorField
+import com.marea.android.design.MareaEditorLabel
 import com.marea.android.design.MareaDialogAction
 import com.marea.android.design.MareaDialogField
 import com.marea.android.design.MareaDialogChip
@@ -242,13 +243,15 @@ private fun LibraryEditorDialog(
         onCancel = onDismiss,
         actionLabel = "收好",
         onAction = { if (title.isNotBlank() || content.isNotBlank()) onSave(title.trim(), content.trim(), category) },
-        onDelete = onDelete
+        onDelete = onDelete,
+        footer = "收进来的资料，以后随时翻得到。"
     ) {
         Column(Modifier.fillMaxWidth()) {
-            MareaEditorField(title, { title = it }, placeholder = "标题", singleLine = true, minHeight = 50.dp, fontSize = 19.sp)
-            Spacer(Modifier.height(18.dp))
-            MareaEditorField(content, { content = it }, placeholder = "资料内容", minHeight = 200.dp, fontSize = 15.sp, lineHeight = 25.sp)
+            MareaEditorField(title, { title = it }, placeholder = "给这份资料起个标题", singleLine = true, minHeight = 46.dp, fontSize = 19.sp, label = "标题")
             Spacer(Modifier.height(20.dp))
+            MareaEditorField(content, { content = it }, placeholder = "把内容放进来", minHeight = 220.dp, fontSize = 15.sp, lineHeight = 25.sp, label = "内容")
+            Spacer(Modifier.height(22.dp))
+            MareaEditorLabel("分类")
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 MareaLibraryStore.categories.forEach { value ->
                     MareaDialogChip(value, category == value, { category = value })
