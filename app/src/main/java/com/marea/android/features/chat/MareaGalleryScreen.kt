@@ -10,6 +10,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +60,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.marea.android.design.MareaDialogFrame
+import com.marea.android.design.MareaDialogAction
+import com.marea.android.design.MareaDialogField
+import com.marea.android.design.MareaDialogDanger
+import com.marea.android.design.MareaDialogInk
+import com.marea.android.design.MareaDialogMuted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -271,50 +280,41 @@ fun MareaGalleryScreen(onBack: () -> Unit = {}) {
         }
     }
     menuFor?.let { album ->
-        AlertDialog(
-            onDismissRequest = { menuFor = null },
-            title = { Text(album.name, color = GaInk, fontFamily = FontFamily.Serif) },
-            text = { Text("${album.photos.size} 张", color = GaMuted, fontSize = 13.sp) },
-            confirmButton = {
-                TextButton(onClick = { showAlbumEditor = album; menuFor = null }) { Text("改名与小记", color = GaInk) }
-            },
-            dismissButton = {
-                Row {
-                    if (album.id != MareaGalleryStore.DEFAULT_ALBUM) {
-                        TextButton(onClick = { MareaGalleryStore.deleteAlbum(context, album.id); menuFor = null }) {
-                            Text("删除相簿", color = Color(0xFFB3392B))
-                        }
-                    }
-                    TextButton(onClick = { menuFor = null }) { Text("取消", color = GaMuted) }
+        MareaDialogFrame(
+            album.name,
+            { menuFor = null },
+            actions = {
+                if (album.id != MareaGalleryStore.DEFAULT_ALBUM) {
+                    MareaDialogAction("删除相簿", MareaDialogDanger) { MareaGalleryStore.deleteAlbum(context, album.id); menuFor = null }
                 }
-            },
-            containerColor = Color.White
-        )
+                MareaDialogAction("改名与小记", MareaDialogInk) { showAlbumEditor = album; menuFor = null }
+            }
+        ) {
+            Text("${album.photos.size} 张", color = GaMuted, fontSize = 13.sp)
+        }
     }
     if (showMoveDialog) {
-        AlertDialog(
-            onDismissRequest = { showMoveDialog = false },
-            title = { Text("移到哪个相簿", color = GaInk, fontFamily = FontFamily.Serif) },
-            text = {
-                Column(Modifier.fillMaxWidth()) {
-                    albums.forEach { album ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable {
-                                MareaGalleryStore.movePhotos(context, selected.toList(), album.id)
-                                showMoveDialog = false
-                                exitSelection()
-                            }.padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(album.name, color = GaInk, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            Text("${album.photos.size} 张", color = GaMuted, fontSize = 11.sp)
-                        }
+        MareaDialogFrame(
+            "移到哪个相簿",
+            { showMoveDialog = false },
+            actions = { MareaDialogAction("取消", MareaDialogMuted) { showMoveDialog = false } }
+        ) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                albums.forEach { album ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            MareaGalleryStore.movePhotos(context, selected.toList(), album.id)
+                            showMoveDialog = false
+                            exitSelection()
+                        }.padding(vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(album.name, color = GaInk, fontSize = 14.sp, fontFamily = FontFamily.Serif, modifier = Modifier.weight(1f))
+                        Text("${album.photos.size} 张", color = GaMuted, fontSize = 11.sp)
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showMoveDialog = false }) { Text("取消", color = GaMuted) } },
-            containerColor = Color.White
-        )
+            }
+        }
     }
     viewer?.let { request ->
         GalleryViewerPager(
@@ -533,20 +533,20 @@ private fun AlbumDetailContent(
 private fun AlbumEditorDialog(initial: GalleryAlbum?, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var note by remember { mutableStateOf(initial?.note ?: "") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "新建相簿" else "相簿信息", color = GaInk, fontFamily = FontFamily.Serif) },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("相簿名字") }, shape = RoundedCornerShape(12.dp))
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), placeholder = { Text("留一句小记") }, shape = RoundedCornerShape(12.dp))
-            }
-        },
-        confirmButton = { TextButton(onClick = { if (name.isNotBlank()) onSave(name.trim(), note.trim()) }) { Text("保存", color = GaInk) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消", color = GaMuted) } },
-        containerColor = Color.White
-    )
+    MareaDialogFrame(
+        if (initial == null) "新建相簿" else "相簿信息",
+        onDismiss,
+        actions = {
+            MareaDialogAction("取消", MareaDialogMuted, onDismiss)
+            MareaDialogAction("保存", MareaDialogInk) { if (name.isNotBlank()) onSave(name.trim(), note.trim()) }
+        }
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            MareaDialogField(name, { name = it }, placeholder = "相簿名字", singleLine = true)
+            Spacer(Modifier.height(10.dp))
+            MareaDialogField(note, { note = it }, placeholder = "留一句小记", minHeight = 72.dp)
+        }
+    }
 }
 /** 仿系统相册的大图查看：左右滑、页码、小记、设为封面、分享、删除。 */
 @Composable
