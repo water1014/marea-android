@@ -13,6 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -182,4 +189,101 @@ fun MareaDialogChip(
             fontFamily = FontFamily.Serif
         )
     }
+}
+
+/**
+ * 全屏编辑页：新增/编辑类的内容（记忆、动态、相簿、安排、资料、小纸条）走整页，不用弹窗。
+ * 顶栏：左「取消」/ 中标题 / 右动作（保存·发布·收好），下面一条细线，正文可滚动。
+ */
+@Composable
+fun MareaEditorPage(
+    title: String,
+    onCancel: () -> Unit,
+    actionLabel: String,
+    onAction: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Dialog(
+        onDismissRequest = onCancel,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(Modifier.fillMaxSize().background(Color.White)) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding()
+                    .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "取消", color = MareaDialogMuted, fontSize = 14.sp, fontFamily = FontFamily.Serif,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onCancel)
+                        .padding(horizontal = 8.dp, vertical = 7.dp)
+                )
+                Text(
+                    title, color = MareaDialogInk, fontSize = 16.sp, fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    actionLabel, color = MareaDialogInk, fontSize = 14.sp, fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onAction)
+                        .padding(horizontal = 8.dp, vertical = 7.dp)
+                )
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(MareaDialogLine))
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
+            ) {
+                content()
+                if (onDelete != null) {
+                    Spacer(Modifier.height(30.dp))
+                    Text(
+                        "删除", color = MareaDialogDanger, fontSize = 13.sp, fontFamily = FontFamily.Serif,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onDelete)
+                            .padding(horizontal = 6.dp, vertical = 8.dp)
+                    )
+                }
+                Spacer(Modifier.height(28.dp))
+            }
+        }
+    }
+}
+
+/** 编辑页里的书写栏：无框，底下一条细线，像纸页 */
+@Composable
+fun MareaEditorField(
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String = "",
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = false,
+    minHeight: Dp = 46.dp,
+    fontSize: TextUnit = 15.sp,
+    lineHeight: TextUnit = 24.sp
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = modifier.fillMaxWidth(),
+        singleLine = singleLine,
+        textStyle = TextStyle(color = MareaDialogInk, fontSize = fontSize, fontFamily = FontFamily.Serif, lineHeight = lineHeight),
+        cursorBrush = SolidColor(MareaDialogInk),
+        decorationBox = { inner ->
+            Column(Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = minHeight).padding(vertical = 6.dp),
+                    contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
+                ) {
+                    if (value.isEmpty()) {
+                        Text(placeholder, color = MareaDialogFaint, fontSize = fontSize, fontFamily = FontFamily.Serif)
+                    }
+                    inner()
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(MareaDialogLine))
+            }
+        }
+    )
 }
